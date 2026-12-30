@@ -1,0 +1,1 @@
+{ "name": "DK Visuals CRM", "short_name": "DK CRM", "lang": "de", "start_url": "./", "display": "standalone", "background_color": "#e3e9ec", "theme_color": "#e3e9ec", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }

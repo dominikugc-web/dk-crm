@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#e3e9ec">
+<title>DK Visuals CRM</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body class="gesperrt">
+<section class="anmeldung" id="anmeldung" hidden>
+  <form class="form" id="anmelde-form">
+    <h1>DK Visuals CRM</h1>
+    <p class="hinweis" id="hinweis" role="alert" hidden></p>
+    <input type="text" name="username" value="dk-crm" autocomplete="username" hidden>
+    <label>Zugangsschlüssel<input name="schluessel" type="password" autocomplete="current-password" required></label>
+    <button class="knopf">Anmelden</button>
+    <details>
+      <summary>Ich habe noch keinen Schlüssel</summary>
+      <ol>
+        <li><a href="https://github.com/settings/personal-access-tokens/new?name=DK+CRM&amp;description=Zugang+zum+DK+Visuals+CRM&amp;target_name=dominikugc-web&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Schlüssel bei GitHub anlegen</a>, angemeldet als dominikugc-web</li>
+        <li>Bei „Repository access“ nur „Only select repositories“ und dort dk-crm-daten wählen</li>
+        <li>Unten auf „Generate token“ klicken und den Schlüssel hier einfügen</li>
+      </ol>
+    </details>
+  </form>
+</section>
+<header class="kopf" id="kopf" hidden>
+  <h1>DK Visuals CRM</h1>
+  <p id="stand"></p>
+  <input class="feld" id="suche" type="search" placeholder="Name, Ort oder Branche" aria-label="Betriebe durchsuchen">
+  <button class="knopf" id="neu" type="button">Betrieb anlegen</button>
+  <button class="knopf leise" id="abmelden" type="button">Abmelden</button>
+</header>
+<nav class="zollstock" id="zollstock" hidden aria-label="Nach Status filtern"></nav>
+<main id="flaeche" hidden>
+  <ul class="liste" id="liste" aria-label="Betriebe"></ul>
+  <section class="karte" id="karte" aria-label="Betrieb"></section>
+</main>
+<p id="meldung" role="status" hidden></p>
+<dialog id="anlegen" aria-labelledby="anlegen-titel">
+  <form class="form" id="anlegen-form">
+    <h2 id="anlegen-titel">Betrieb anlegen</h2>
+    <label>Name des Betriebs<input name="name" required maxlength="100" autocomplete="off"></label>
+    <div class="reihe"><button class="knopf leise" type="button" id="abbrechen">Abbrechen</button><button class="knopf">Betrieb anlegen</button></div>
+  </form>
+</dialog>
+</body>
+</html>
