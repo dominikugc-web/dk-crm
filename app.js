@@ -1,6 +1,6 @@
-import * as n from './notiz.js?v=7';
-import { Speicher } from './speicher.js?v=7';
-import * as konto from './konto.js?v=7';
+import * as n from './notiz.js?v=8';
+import { Speicher } from './speicher.js?v=8';
+import * as konto from './konto.js?v=8';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -343,7 +343,8 @@ function karte(b) {
               el('label', {}, 'Anzahl gesamt', el('input', { name: 'anzahl', type: 'number', min: 0, max: 99999, step: 1, required: true, inputMode: 'numeric', 'data-k': 'neu-leads' })), el('button', { className: 'knopf' }, 'Eintragen')))] : []),
         block('Was fehlt oder veraltet ist', punkte(b.befund)),
         block('Was wir anbieten könnten', punkte(b.ideen)),
-        el('details', { 'data-k': 'daten' }, el('summary', {}, 'Kontaktdaten bearbeiten'), el('div', { className: 'form paar' }, ...Object.entries(DATEN).map(([k, t]) => feld(k, t)))))));
+        el('details', { 'data-k': 'daten' }, el('summary', {}, 'Kontaktdaten bearbeiten'), el('div', { className: 'form paar' }, ...Object.entries(DATEN).map(([k, t]) => feld(k, t)))),
+        el('button', { type: 'button', className: 'knopf leise mit-bild weg', onclick: () => frageLoeschen(b) }, zeichen('trash'), 'Betrieb löschen'))));
 }
 
 addEventListener('hashchange', ev => {
@@ -363,6 +364,17 @@ $('anlegen-form').onsubmit = async e => {
   e.preventDefault(); const name = e.target.name.value; $('anlegen').close(); let id;
   if (await speichere(async () => { id = await speicher.anlegen(name); }, { fertig: 'Betrieb angelegt' })) { filter = ''; $('suche').value = ''; location.hash = zuBetrieb(id); }
 };
+
+function frageLoeschen(b) {
+  $('loeschen-titel').textContent = `${b.name} löschen?`;
+  $('loeschen-form').onsubmit = async e => {
+    e.preventDefault(); $('loeschen').close(); let text;
+    const zurueck = async () => { if (await speichere(() => speicher.wiederherstellen(b.id, text), { fertig: 'Wieder da' })) location.hash = zuBetrieb(b.id); };
+    if (await speichere(async () => { text = await speicher.loeschen(b.id); }, { fertig: 'Betrieb gelöscht', zurueck }) && weg().id === b.id) location.replace('#/betriebe');
+  };
+  $('loeschen').showModal();
+}
+$('behalten').onclick = () => $('loeschen').close();
 
 // Anmeldung mit E-Mail und Passwort. Der GitHub-Schlüssel liegt im geschützten Konto und hier nur im Arbeitsspeicher
 const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen

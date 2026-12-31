@@ -177,6 +177,8 @@ a.kachel:hover { border-color: #4a5bc4; }
 #meldung button { min-height: 38px; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 #meldung :focus-visible { outline-color: currentColor; }
 dialog { border: 1px solid #3a478a; border-radius: 14px; padding: 24px; width: min(420px, 92vw); background: var(--blatt); color: var(--tinte); }
+.knopf.weg { justify-self: start; color: var(--rot); } .knopf.gefahr { background: #c93542; box-shadow: none; }
+#loeschen p { margin: 0; color: var(--leise); } #loeschen h2 { overflow-wrap: anywhere; }
 dialog::backdrop { background: rgb(3 4 12 / .7); }
 .reihe { display: flex; gap: 10px; justify-content: flex-end; }
 

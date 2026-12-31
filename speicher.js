@@ -1,5 +1,5 @@
 // Betriebe im privaten GitHub-Repo lesen und schreiben. Jede Änderung ist dort ein eigener Stand und lässt sich zurückholen.
-import { neueNotiz } from './notiz.js?v=7';
+import { neueNotiz } from './notiz.js?v=8';
 
 const REPO = 'dominikugc-web/dk-crm-daten', ZWEIG = 'main', ORDNER = 'betriebe';
 const fehler = (code, text) => Object.assign(new Error(text), { code });
@@ -78,6 +78,19 @@ export class Speicher {
       }
     });
   }
+
+  // Gibt den letzten Text zurück, damit sich das Löschen rückgängig machen lässt
+  loeschen(id) {
+    return this.#nacheinander(async () => {
+      const n = this.#notizen.get(id);
+      if (!n) throw fehler(404, 'Betrieb nicht gefunden. Lade die Seite neu.');
+      try { await this.#ruf(`contents/${ORDNER}/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify({ message: `${id.slice(0, -3)}: gelöscht`, sha: n.sha, branch: ZWEIG }) }); }
+      catch (e) { if (e.code !== 404) throw e; } // schon woanders gelöscht
+      this.#notizen.delete(id);
+      return n.text;
+    });
+  }
+  wiederherstellen(id, text) { return this.#nacheinander(() => this.#schreibe(id, text, undefined, `${id.slice(0, -3)}: wiederhergestellt`)); }
 
   setzeZiel(monat, betrag) {
     return this.#nacheinander(async () => {
