@@ -5,4 +5,6 @@ Oberfläche ohne Daten. Die Betriebe liegen im privaten Repo `dk-crm-daten` und 
 
 Prüfen: `npm test`
 
-Nach Änderungen an `app.js`, `konto.js` oder `style.css` die Nummer hinter `?v=` in `index.html` und `app.js` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.
+Adressen: `#/` Übersicht, `#/betriebe`, `#/betrieb/<Datei>`. Das Format der Notizen steht in `notiz.js`, die Monatsziele in `ziele.json` im Datenrepo.
+
+Nach Änderungen an einer `.js`-Datei oder `style.css` die Nummer hinter `?v=` in `index.html`, `app.js` und `speicher.js` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.

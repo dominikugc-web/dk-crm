@@ -1,15 +1,14 @@
 // Betriebe im privaten GitHub-Repo lesen und schreiben. Jede Änderung ist dort ein eigener Stand und lässt sich zurückholen.
-import { setze, protokolliere, neueNotiz } from './notiz.js';
+import { neueNotiz } from './notiz.js?v=5';
 
 const REPO = 'dominikugc-web/dk-crm-daten', ZWEIG = 'main', ORDNER = 'betriebe';
 const fehler = (code, text) => Object.assign(new Error(text), { code });
-const heute = () => new Date().toLocaleDateString('sv-SE');
 
 const ausB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
 const inB64 = t => btoa(Array.from(new TextEncoder().encode(t), b => String.fromCharCode(b)).join(''));
 
 export class Speicher {
-  #schluessel; #notizen = new Map(); #schlange = Promise.resolve();
+  #schluessel; #notizen = new Map(); #ziele = { sha: undefined, werte: {} }; #schlange = Promise.resolve();
   constructor(schluessel) { this.#schluessel = schluessel; }
 
   async #ruf(pfad, opt = {}) {
@@ -30,8 +29,17 @@ export class Speicher {
 
   liste() { return [...this.#notizen].map(([id, n]) => ({ id, text: n.text })); }
 
+  ziele() { return this.#ziele.werte; }
+
+  async #ladeZiele() {
+    try {
+      const d = await this.#ruf(`contents/ziele.json?ref=${ZWEIG}`);
+      this.#ziele = { sha: d.sha, werte: JSON.parse(ausB64(d.content)) };
+    } catch (e) { if (e.code !== 404) throw e; this.#ziele = { sha: undefined, werte: {} }; } // noch kein Ziel gesetzt
+  }
+
   async laden() {
-    const baum = await this.#ruf(`git/trees/${ZWEIG}:${ORDNER}`);
+    const [baum] = await Promise.all([this.#ruf(`git/trees/${ZWEIG}:${ORDNER}`), this.#ladeZiele()]);
     const eintraege = baum.tree.filter(e => e.type === 'blob' && e.path.endsWith('.md'));
     const neu = new Map();
     // Nur Geändertes holen, in Paketen von 20
@@ -53,9 +61,9 @@ export class Speicher {
   // Nacheinander, damit sich zwei schnelle Eingaben nicht überholen
   #nacheinander(f) { return (this.#schlange = this.#schlange.catch(() => {}).then(f)); }
 
-  aendern(id, { feld, wert, eintrag }) {
-    const neu = text => eintrag !== undefined ? protokolliere(text, eintrag, heute()) : setze(text, feld, wert);
-    const meldung = `${id.slice(0, -3)}: ${eintrag !== undefined ? 'Kontaktverlauf' : feld}`;
+  // neu: Funktion, die aus dem alten Text den neuen macht. So lässt sie sich auf einen frischeren Stand erneut anwenden
+  aendern(id, neu, was) {
+    const meldung = `${id.slice(0, -3)}: ${was}`;
     return this.#nacheinander(async () => {
       const n = this.#notizen.get(id);
       if (!n) throw fehler(404, 'Betrieb nicht gefunden. Lade die Seite neu.');
@@ -64,10 +72,24 @@ export class Speicher {
       try { await this.#schreibe(id, text, n.sha, meldung); }
       catch (e) {
         if (e.code !== 409) throw e;
-        // Inzwischen woanders geändert: neuen Stand holen und nur dieses Feld erneut setzen
+        // Inzwischen woanders geändert: neuen Stand holen und nur diese Änderung erneut anwenden
         const d = await this.#ruf(`contents/${ORDNER}/${encodeURIComponent(id)}?ref=${ZWEIG}`);
         await this.#schreibe(id, neu(ausB64(d.content)), d.sha, meldung);
       }
+    });
+  }
+
+  setzeZiel(monat, betrag) {
+    return this.#nacheinander(async () => {
+      const schreibe = async () => {
+        const werte = { ...this.#ziele.werte, [monat]: betrag };
+        if (!betrag) delete werte[monat];
+        const r = await this.#ruf('contents/ziele.json', {
+          method: 'PUT', body: JSON.stringify({ message: `Ziel ${monat}`, content: inB64(JSON.stringify(werte, null, 2) + '\n'), sha: this.#ziele.sha, branch: ZWEIG }),
+        });
+        this.#ziele = { sha: r.content.sha, werte };
+      };
+      try { await schreibe(); } catch (e) { if (e.code !== 409) throw e; await this.#ladeZiele(); await schreibe(); }
     });
   }
 
