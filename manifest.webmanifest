@@ -1,1 +1,1 @@
-{ "name": "DK Visuals CRM", "short_name": "DK CRM", "lang": "de", "start_url": "./", "display": "standalone", "background_color": "#f3f5f4", "theme_color": "#f3f5f4", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }
+{ "name": "DK Visuals CRM", "short_name": "DK CRM", "lang": "de", "start_url": "./", "display": "standalone", "background_color": "#060815", "theme_color": "#060815", "icons": [{ "src": "icon.png?v=2", "sizes": "512x512", "type": "image/png" }] }

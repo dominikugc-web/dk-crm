@@ -1,10 +1,10 @@
-import * as n from './notiz.js?v=6';
-import { Speicher } from './speicher.js?v=6';
-import * as konto from './konto.js?v=6';
+import * as n from './notiz.js?v=7';
+import { Speicher } from './speicher.js?v=7';
+import * as konto from './konto.js?v=7';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
-let betriebe = [], filter = '', monat = '', speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
+let betriebe = [], filter = '', monat = '', zielAn, speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
 
 // Kleiner Baukasten: Text wird immer als Text gesetzt, nie als HTML
 function el(tag, eig = {}, ...kinder) {
@@ -15,10 +15,12 @@ function el(tag, eig = {}, ...kinder) {
   e.append(...kinder.flat().filter(k => k != null && k !== '' && k !== false));
   return e;
 }
-function zeichen(name) {
-  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), u = document.createElementNS(ns, 'use');
-  s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + name); s.append(u); return s;
+function svg(tag, eig = {}, ...kinder) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(eig)) e.setAttribute(k, v);
+  e.append(...kinder); return e;
 }
+const zeichen = name => svg('svg', { 'aria-hidden': 'true' }, svg('use', { href: '#i-' + name }));
 const heute = () => new Date().toLocaleDateString('sv-SE');
 const inTagen = t => { const d = new Date(); d.setDate(d.getDate() + t); return d.toLocaleDateString('sv-SE'); };
 const datum = s => s.split('-').reverse().join('.');
@@ -71,7 +73,7 @@ const entfernen = (b, titel, zeile, gruppe) => sichern(b.id, t => n.ersetze(t, t
 // Inhalt austauschen, ohne angefangene Eingaben und den Fokus zu verlieren
 function tausche(ziel, schluessel, ...kinder) {
   const gleich = ziel.dataset.von === schluessel, an = ziel.contains(document.activeElement) && document.activeElement.dataset.k;
-  const entwurf = !gleich ? [] : [...ziel.querySelectorAll('input[data-k]:not([type=checkbox],[type=radio])')].filter(i => i.value !== i.defaultValue).map(i => [i.dataset.k, i.value]);
+  const entwurf = !gleich ? [] : [...ziel.querySelectorAll('input[data-k]:not([type=checkbox],[type=radio]), select[data-k]')].filter(i => i.value !== (i.defaultValue ?? '')).map(i => [i.dataset.k, i.value]);
   const klappen = !gleich ? [] : [...ziel.querySelectorAll('details[data-k]')].map(d => [d.dataset.k, d.open]);
   ziel.replaceChildren(...kinder.flat().filter(Boolean)); ziel.dataset.von = schluessel;
   const finde = k => ziel.querySelector(`[data-k="${CSS.escape(k)}"]`);
@@ -98,44 +100,131 @@ function zeichne() {
 }
 
 /* ---------- Übersicht ---------- */
-function zollstock(summe, ziel) {
-  const latte = el('div', { className: 'zollstock', role: 'img', 'aria-label': `${Math.round(summe / ziel * 100)} Prozent des Ziels erreicht` }, el('i'));
-  latte.firstChild.style.width = Math.min(100, summe / ziel * 100) + '%';
-  return el('div', {}, latte, el('div', { className: 'skala', 'aria-hidden': 'true' }, ...[0, .25, .5, .75, 1].map(t => el('span', {}, euro(Math.round(ziel * t))))));
+const BRANCHEN = [[/maler|lackier/i, 'paint-roller', 3], [/schrein|tischler|zimmer/i, 'hammer', 2], [/friseur|barber/i, 'scissors', 1], [/kfz|auto/i, 'car', 4], [/garten|landschaft/i, 'leaf', 4], [/kosmetik/i, 'sparkles', 3], [/massage|wellness/i, 'flower-2', 1], [/elektr/i, 'zap', 2]];
+function branchenbild(b) {
+  const [, icon, farbe] = BRANCHEN.find(([muster]) => muster.test(b.branche || '')) || [0, 'store', 1];
+  return el('span', { className: 'bild f' + farbe }, zeichen(icon));
 }
-function uebersicht() {
-  const e = n.einnahmenIm(betriebe, monat), ziel = Number(speicher.ziele()[monat]) || 0, jetzt = heute().slice(0, 7);
-  const blaettern = (d, name, text) => el('button', { type: 'button', className: 'rund', 'aria-label': text, 'data-k': name, onclick: () => { monat = monatPlus(monat, d); zeichne(); } }, zeichen(name));
-  const fest = betriebe.filter(b => n.betreutIm(b, jetzt)), angebote = betriebe.filter(b => b.status === 'angebot');
-  const ohneBetrag = angebote.filter(b => !Number(b.angebotswert)).length;
-  const zurStufe = s => () => { filter = s; };
-  const zahl = (titel, betrag, zusatz) => el('div', {}, el('dt', {}, titel, zusatz && el('small', {}, zusatz)), el('dd', {}, betrag));
-  const groesste = Math.max(1, ...Object.keys(n.STATUS).map(s => betriebe.filter(b => b.status === s).length));
+const punkteVon = p => el('span', { className: 'punkte', role: 'img', 'aria-label': `Potenzial ${p} von 5`, title: `Potenzial ${p} von 5` }, ...[1, 2, 3, 4, 5].map(i => el('i', { className: i <= p ? 'an' : '' })));
+const zurStufe = s => ({ href: '#/betriebe', onclick: () => { filter = s; $('suche').value = ''; } });
+const kopfzeile = (id, titel, ...rest) => el('div', { className: 'kartenkopf' }, el('h2', { id }, titel), ...rest);
+const felderKarte = (klasse, id, ...inhalt) => el('section', { className: 'feldkarte ' + klasse, 'aria-labelledby': id }, ...inhalt);
+function balken(anteil, name) {
+  const b = el('div', { className: 'balken', role: 'img', 'aria-label': name }, el('i')); b.firstChild.style.width = Math.min(100, Math.max(0, anteil * 100)) + '%'; return b;
+}
+function kachel(icon, titel, wert, zusatz, { ziel, extra } = {}) {
+  return el(ziel ? 'a' : 'div', { className: 'kachel', ...ziel }, el('span', { className: 'titel' }, titel, zeichen(icon)), el('strong', {}, wert), el('small', {}, ...[zusatz].flat()), extra);
+}
 
-  tausche($('uebersicht'), monat,
-    el('section', { className: 'ziel', 'aria-labelledby': 'monat' },
-      el('div', { className: 'monat' }, blaettern(-1, 'chevron-left', 'Vorheriger Monat'), el('h1', { id: 'monat' }, monatName(monat)), blaettern(1, 'chevron-right', 'Nächster Monat')),
-      el('p', { className: 'stand' }, el('strong', {}, euro(e.summe)), ziel ? ` von ${euro(ziel)}` : ' eingenommen'),
-      ziel ? zollstock(e.summe, ziel) : null,
-      el('p', { className: 'rest' }, !ziel ? 'Für diesen Monat ist kein Ziel gesetzt.' : e.summe >= ziel ? 'Ziel erreicht.' : `Es fehlen noch ${euro(ziel - e.summe)}.`),
-      el('dl', { className: 'posten' }, zahl('Umsetzungen', euro(e.umsetzung)), zahl('Betreuung', euro(e.betreuung)), zahl('Anteil aus Leads', euro(e.leads))),
-      el('details', { 'data-k': 'ziel' }, el('summary', {}, ziel ? 'Ziel ändern' : 'Ziel setzen'),
-        el('form', { className: 'form zeile-form', onsubmit: ev => { ev.preventDefault(); const f = ev.target, m = monat, w = Number(f.ziel.value); speichere(() => speicher.setzeZiel(m, w)).then(ok => { if (ok) $('uebersicht').querySelector('details').open = false; }); } },
-          el('label', {}, `Ziel für ${monatName(monat)} in €`, el('input', { name: 'ziel', type: 'number', min: 0, max: 9999999, step: 1, required: true, defaultValue: ziel || '' })), el('button', { className: 'knopf' }, 'Ziel speichern')))),
-    el('div', { className: 'zweier' },
-      el('section', { 'aria-labelledby': 't-aufgaben' }, el('h2', { id: 't-aufgaben' }, 'Zu tun'), ...aufgabenHeute()),
-      el('section', { 'aria-labelledby': 't-stand' }, el('h2', { id: 't-stand' }, 'Stand heute'),
-        el('dl', { className: 'posten' },
-          zahl('Feste Betreuung', euro(fest.reduce((s, b) => s + n.betreutIm(b, jetzt), 0)), fest.length ? `im Monat von ${mehrzahl(fest.length, 'Kunde', 'Kunden')}` : 'noch kein Kunde in Betreuung'),
-          zahl('Offene Angebote', euro(angebote.reduce((s, b) => s + (Number(b.angebotswert) || 0), 0)), angebote.length ? mehrzahl(angebote.length, 'Angebot', 'Angebote') + (ohneBetrag ? `, ${ohneBetrag} ohne Betrag` : '') : 'keins offen')),
-        el('ul', { className: 'stufen' }, ...Object.entries(n.STATUS).map(([s, t]) => {
-          const z = betriebe.filter(b => b.status === s).length, balken = el('i'); balken.style.width = z / groesste * 100 + '%';
-          return el('li', {}, el('a', { href: '#/betriebe', onclick: zurStufe(s) }, el('span', {}, t), el('span', { className: 'bahn' }, balken), el('b', {}, String(z))));
-        })))));
+function uebersicht() {
+  const jetzt = heute().slice(0, 7), jahr = monat.slice(0, 4), ziel = Number(speicher.ziele()[monat]) || 0;
+  const e = n.einnahmenIm(betriebe, monat), vor = n.einnahmenIm(betriebe, monatPlus(monat, -1)).summe;
+  const imJahr = Array.from({ length: Number(monat.slice(5)) }, (_, i) => n.einnahmenIm(betriebe, `${jahr}-${String(i + 1).padStart(2, '0')}`).summe).reduce((x, y) => x + y, 0);
+  const in_ = s => betriebe.filter(b => b.status === s);
+  const fest = betriebe.filter(b => n.betreutIm(b, jetzt)), angebote = in_('angebot'), ohneBetrag = angebote.filter(b => !Number(b.angebotswert)).length;
+  const leads = betriebe.flatMap(b => b.leads).filter(l => l.monat === monat).reduce((x, l) => x + l.anzahl, 0);
+  const auf = offeneAufgaben(), faellig = auf.filter(a => a.datum && a.datum <= heute()), spaet = faellig.filter(a => a.datum < heute()).length;
+  const kurz = new Date(monat + '-15').toLocaleDateString('de-DE', { month: 'long' }), std = new Date().getHours();
+  const diff = e.summe - vor, frei = in_('gefunden').length;
+
+  tausche($('uebersicht'), 'uebersicht',
+    el('header', { className: 'gruss' },
+      el('div', {}, el('h1', {}, `${std < 11 && std > 3 ? 'Guten Morgen' : std < 18 && std > 3 ? 'Guten Tag' : 'Guten Abend'}, Dominik`),
+        el('p', {}, `${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. ${faellig.length ? mehrzahl(faellig.length, 'Aufgabe ist', 'Aufgaben sind') + ' fällig.' : 'Heute ist nichts fällig.'}`)),
+      el('button', { type: 'button', className: 'knopf mit-bild nur-pc', onclick: anlegen }, zeichen('plus'), 'Betrieb anlegen')),
+    el('div', { className: 'kacheln' },
+      kachel('euro', `Einnahmen im ${kurz}`, euro(e.summe), [ziel ? `von ${euro(ziel)}` : 'kein Ziel gesetzt', vor ? el('span', { className: diff < 0 ? 'minus' : 'plus' }, `${diff < 0 ? '−' : '+'}${euro(Math.abs(diff))} zum Vormonat`) : ''], ziel ? { extra: balken(e.summe / ziel, `${Math.round(e.summe / ziel * 100)} Prozent des Ziels`) } : {}),
+      kachel('trending-up', `Einnahmen ${jahr}`, euro(imJahr), monat.endsWith('-01') ? 'nur Januar' : `Januar bis ${kurz}`),
+      kachel('repeat', 'Feste Betreuung', euro(fest.reduce((x, b) => x + n.betreutIm(b, jetzt), 0)), fest.length ? `im Monat von ${mehrzahl(fest.length, 'Kunde', 'Kunden')}` : 'noch kein Kunde in Betreuung'),
+      kachel('file-text', 'Offene Angebote', euro(angebote.reduce((x, b) => x + (Number(b.angebotswert) || 0), 0)), angebote.length ? mehrzahl(angebote.length, 'Angebot', 'Angebote') + (ohneBetrag ? `, ${ohneBetrag} ohne Betrag` : '') : 'keins offen', { ziel: zurStufe('angebot') }),
+      kachel('megaphone', `Leads im ${kurz}`, String(leads), leads ? `${euro(e.leads)} für dich` : 'noch keine eingetragen'),
+      kachel('calendar-check', 'Fällige Aufgaben', String(faellig.length), spaet ? el('span', { className: 'minus' }, `${spaet} überfällig`) : faellig.length ? 'alle für heute' : 'heute nichts offen'),
+      kachel('user-round-search', 'Noch zu kontaktieren', String(frei), frei ? 'Betriebe ansehen' : 'alle kontaktiert', { ziel: zurStufe('gefunden') })),
+    felderKarte('gross', 't-kurve', ...kurve(jahr, e, ziel)),
+    felderKarte('schmal todo', 't-todo', kopfzeile('t-todo', 'Zu tun'), el('div', { className: 'rolle' }, ...aufgabenHeute(auf)), neueAufgabe()),
+    felderKarte('drittel', 't-beste', kopfzeile('t-beste', 'Beste Betriebe', el('a', zurStufe('gefunden'), 'Alle ansehen')), ...besteBetriebe()),
+    felderKarte('drittel', 't-projekte', kopfzeile('t-projekte', 'Laufende Projekte'), ...projekte()),
+    felderKarte('drittel', 't-ring', kopfzeile('t-ring', 'Kunden und Stufen'), ...ring()));
 }
-function aufgabenHeute() {
-  const alle = betriebe.filter(b => b.status !== 'verloren').flatMap(b => b.aufgaben.filter(a => !a.fertig).map(a => ({ ...a, b })))
-    .sort((x, y) => (x.datum || '9').localeCompare(y.datum || '9') || (y.b.potenzial || 0) - (x.b.potenzial || 0) || x.b.name.localeCompare(y.b.name, 'de'));
+
+const rund = max => { const r = Math.max(max, 1000) / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 2.5, 5, 10].find(f => f * p >= r) * p * 4; };
+function kurve(jahr, e, ziel) {
+  const jetzt = heute().slice(0, 7), ziele = speicher.ziele();
+  const w = Array.from({ length: 12 }, (_, i) => { const m = `${jahr}-${String(i + 1).padStart(2, '0')}`; return { m, ...n.einnahmenIm(betriebe, m), ziel: Number(ziele[m]) || 0 }; });
+  // Ohne eigene Wahl: Ziel nur zeigen, solange es die Kurve nicht platt drückt
+  const hoch = Math.max(...w.map(x => x.summe)), hochZiel = Math.max(...w.map(x => x.ziel)), mitZiel = zielAn ?? (!hoch || hochZiel <= hoch * 5);
+  const max = rund(mitZiel ? Math.max(hoch, hochZiel) : hoch), hatZiel = w.some(x => x.ziel);
+  const x = i => (i + .5) * 100, y = v => 300 - v / max * 300;
+  // Waagerechte Tangenten: die Kurve schwingt nie über einen Monatswert hinaus oder unter null
+  const linie = (von, bis) => w.slice(von, bis + 1).map((p, i) => i ? `C${x(von + i) - 50} ${y(w[von + i - 1].summe)} ${x(von + i) - 50} ${y(p.summe)} ${x(von + i)} ${y(p.summe)}` : `M${x(von)} ${y(p.summe)}`).join('');
+  const bis = w.filter(p => p.m <= jetzt).length - 1;
+  const strich = (d, klasse) => svg('path', { d, class: klasse, 'vector-effect': 'non-scaling-stroke' });
+  const bild = svg('svg', { viewBox: '0 0 1200 300', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    svg('path', { d: linie(0, 11) + 'L1150 300L50 300Z', class: 'flaeche' }),
+    ...(mitZiel ? w.flatMap((p, i) => p.ziel ? [strich(`M${i * 100} ${y(p.ziel)}h100`, 'ziellinie')] : []) : []),
+    ...(bis > 0 ? [strich(linie(0, bis), 'linie')] : []), ...(bis < 11 ? [strich(linie(Math.max(0, bis), 11), 'linie geplant')] : []));
+  const spalte = (p, i) => {
+    const name = new Date(p.m + '-15').toLocaleDateString('de-DE', { month: 'long' }), punkt = el('i', { className: 'punkt' }); punkt.style.bottom = p.summe / max * 100 + '%';
+    return el('button', { type: 'button', 'data-k': p.m, 'aria-pressed': String(p.m === monat), 'aria-label': `${name}: ${euro(p.summe)}${p.m > jetzt ? ' geplant' : ''}${p.ziel ? `, Ziel ${euro(p.ziel)}` : ''}`, onclick: () => { monat = p.m; zeichne(); } }, punkt,
+      el('span', { className: 'tipp' + (i > 5 ? ' links' : '') }, el('b', {}, euro(p.summe)), el('span', {}, `${name}${p.m > jetzt ? ', geplant' : ''}`), p.ziel ? el('span', {}, `Ziel ${euro(p.ziel)}`) : null),
+      el('span', { className: 'monatname' }, name.slice(0, 1), el('span', {}, name.slice(1, 3))));
+  };
+  const blaettern = (d, name, text) => el('button', { type: 'button', className: 'rund', 'aria-label': text, 'data-k': name, onclick: () => { monat = monatPlus(monat, d); zeichne(); } }, zeichen(name));
+  const posten = (t, b) => el('div', {}, el('dt', {}, t), el('dd', {}, euro(b)));
+  return [
+    kopfzeile('t-kurve', `Einnahmen ${jahr}`, el('div', { className: 'monat' }, blaettern(-1, 'chevron-left', 'Vorheriger Monat'), el('span', { 'aria-live': 'polite' }, monatName(monat)), blaettern(1, 'chevron-right', 'Nächster Monat'))),
+    el('div', { className: 'legende' }, bis >= 0 ? el('span', {}, el('i', { className: 'l-ist' }), 'Eingenommen') : null, bis < 11 ? el('span', {}, el('i', { className: 'l-plan' }), 'Schon geplant') : null,
+      hatZiel ? el('button', { type: 'button', 'data-k': 'zielan', 'aria-pressed': String(mitZiel), title: 'Ziel ein- oder ausblenden', onclick: () => { zielAn = !mitZiel; zeichne(); } }, el('i', { className: 'l-ziel' }), mitZiel ? 'Ziel ausblenden' : 'Ziel einblenden') : null),
+    el('div', { className: 'diagramm' }, el('div', { className: 'skala', 'aria-hidden': 'true' }, ...[4, 3, 2, 1, 0].map(i => el('span', {}, euro(max / 4 * i)))),
+      el('div', { className: 'plot' }, bild, el('div', { className: 'monate' }, ...w.map(spalte)))),
+    el('dl', { className: 'posten' }, posten('Umsetzungen', e.umsetzung), posten('Betreuung', e.betreuung), posten('Anteil aus Leads', e.leads)),
+    el('details', { 'data-k': 'ziel' }, el('summary', {}, ziel ? `Ziel für ${monatName(monat)} ändern` : `Ziel für ${monatName(monat)} setzen`),
+      el('form', { className: 'form zeile-form', onsubmit: ev => { ev.preventDefault(); const f = ev.target, m = monat, b = Number(f.ziel.value); speichere(() => speicher.setzeZiel(m, b)).then(ok => { const d = $('uebersicht').querySelector('[data-k=ziel]'); if (ok && d) d.open = false; }); } },
+        el('label', {}, 'Betrag in €', el('input', { name: 'ziel', type: 'number', min: 0, max: 9999999, step: 1, required: true, defaultValue: ziel || '' })), el('button', { className: 'knopf' }, 'Ziel speichern'))),
+  ];
+}
+
+function besteBetriebe() {
+  const l = betriebe.filter(b => b.status === 'gefunden').sort((a, b) => (b.potenzial || 0) - (a.potenzial || 0) || a.name.localeCompare(b.name, 'de')).slice(0, 6);
+  if (!l.length) return [el('p', { className: 'nichts' }, 'Alle Betriebe sind kontaktiert. Zeit für neue Adressen.')];
+  return [el('ul', { className: 'reihen' }, ...l.map(b => el('li', {}, el('a', { href: zuBetrieb(b.id) }, branchenbild(b),
+    el('span', {}, el('strong', {}, b.name), el('small', {}, [b.branche, b.ort].filter(Boolean).join(', '))), punkteVon(Number(b.potenzial || 0))))))];
+}
+function projekte() {
+  const l = betriebe.filter(b => b.status === 'kunde').map(b => ({ b, f: b.checkliste.filter(p => p.fertig).length, naechster: b.checkliste.find(p => !p.fertig) })).filter(p => p.naechster);
+  if (!l.length) return [el('p', { className: 'nichts' }, 'Kein Projekt offen. Sobald ein Betrieb Kunde wird, siehst du hier, wie weit seine Checkliste ist.')];
+  return [el('ul', { className: 'reihen' }, ...l.map(({ b, f, naechster }) => el('li', {}, el('a', { href: zuBetrieb(b.id) }, branchenbild(b),
+    el('span', {}, el('strong', {}, b.name), el('small', {}, `Als Nächstes: ${naechster.text}`), balken(f / b.checkliste.length, `${f} von ${b.checkliste.length} Schritten`)), el('small', {}, `${f} von ${b.checkliste.length}`)))))];
+}
+function ring() {
+  const zahl = Object.fromEntries(Object.keys(n.STATUS).map(s => [s, betriebe.filter(b => b.status === s).length])), alle = betriebe.length;
+  let start = 0; const teile = [];
+  for (const [s, z] of Object.entries(zahl)) if (z) {
+    const teil = z / alle * 100, luecke = z === alle ? 0 : Math.min(1.2, teil / 2);
+    teile.push(svg('circle', { cx: 60, cy: 60, r: 50, pathLength: 100, class: 's-' + s, 'stroke-dasharray': `${teil - luecke} ${100 - teil + luecke}`, 'stroke-dashoffset': -start })); start += teil;
+  }
+  const stufen = ['kunde', 'angebot', 'kontaktiert'], dran = betriebe.filter(b => stufen.includes(b.status)).sort((a, b) => stufen.indexOf(a.status) - stufen.indexOf(b.status) || a.name.localeCompare(b.name, 'de'));
+  return [
+    el('div', { className: 'ringreihe' },
+      el('div', { className: 'ring' }, svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': Object.entries(zahl).map(([s, z]) => `${n.STATUS[s]} ${z}`).join(', ') }, svg('circle', { cx: 60, cy: 60, r: 50, class: 'spur' }), ...teile),
+        el('p', {}, el('strong', {}, String(zahl.kunde)), zahl.kunde === 1 ? 'Kunde' : 'Kunden')),
+      el('ul', { className: 'legendenliste' }, ...Object.entries(n.STATUS).map(([s, t]) => el('li', {}, el('a', zurStufe(s), el('i', { className: 'b-' + s }), el('span', {}, t), el('b', {}, String(zahl[s]))))))),
+    dran.length ? el('ul', { className: 'werwo' }, ...dran.slice(0, 6).map(b => el('li', {}, el('a', { href: zuBetrieb(b.id) }, el('span', {}, b.name), el('small', {}, el('i', { className: 'b-' + b.status }), n.STATUS[b.status])))))
+      : el('p', { className: 'nichts' }, 'Sobald du einen Betrieb kontaktierst, steht er hier mit seiner Stufe.'),
+    dran.length > 6 ? el('p', { className: 'nichts' }, `und ${dran.length - 6} weitere`) : null,
+  ].filter(Boolean);
+}
+
+const offeneAufgaben = () => betriebe.filter(b => b.status !== 'verloren').flatMap(b => b.aufgaben.filter(a => !a.fertig).map(a => ({ ...a, b })))
+  .sort((x, y) => (x.datum || '9').localeCompare(y.datum || '9') || (y.b.potenzial || 0) - (x.b.potenzial || 0) || x.b.name.localeCompare(y.b.name, 'de'));
+function neueAufgabe() {
+  return el('form', { className: 'form schnell', onsubmit: ev => { ev.preventDefault(); const f = ev.target; sichern(f.betrieb.value, t => n.neueAufgabe(t, f.text.value, f.datum.value), 'Aufgaben', { form: f, fertig: 'Aufgabe angelegt' }); } },
+    el('input', { name: 'text', required: true, maxLength: 200, autocomplete: 'off', placeholder: 'Neue Aufgabe', 'aria-label': 'Neue Aufgabe', 'data-k': 'schnell-text' }),
+    el('select', { name: 'betrieb', required: true, 'aria-label': 'Betrieb', 'data-k': 'schnell-betrieb' }, el('option', { value: '' }, 'Betrieb'), ...[...betriebe].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(b => el('option', { value: b.id }, b.name))),
+    el('input', { name: 'datum', type: 'date', defaultValue: heute(), 'aria-label': 'Fällig am', 'data-k': 'schnell-datum' }),
+    el('button', { className: 'knopf mit-bild', 'aria-label': 'Aufgabe anlegen', title: 'Aufgabe anlegen' }, zeichen('plus')));
+}
+function aufgabenHeute(alle) {
   const h = heute(), woche = inTagen(7);
   const zeile = a => el('li', { className: 'aufgabe' }, haken(a.b, 'Aufgaben', a, `${a.text}, ${a.b.name}`),
     el('a', { href: zuBetrieb(a.b.id) }, el('strong', {}, a.text), el('small', {}, a.b.name)),
@@ -170,7 +259,7 @@ function liste(offen) {
   tausche($('liste'), 'liste', s.length ? s.map(b => {
     const d = naechste(b), p = Number(b.potenzial || 0);
     return el('li', {}, el('a', { href: zuBetrieb(b.id), 'data-k': b.id, 'aria-current': String(b === offen) },
-      el('strong', {}, b.name), el('span', { className: 'punkte', role: 'img', 'aria-label': `Potenzial ${p} von 5`, title: `Potenzial ${p} von 5` }, ...[1, 2, 3, 4, 5].map(i => el('i', { className: i <= p ? 'an' : '' }))),
+      el('strong', {}, b.name), punkteVon(p),
       el('small', {}, [b.branche, b.ort].filter(Boolean).join(', ')),
       el('small', { className: d && d <= heute() && b.status !== 'verloren' ? 'spaet' : '' }, d && b.status !== 'verloren' ? datum(d) : n.STATUS[b.status])));
   }) : [el('li', { className: 'nichts' }, q ? 'Kein Betrieb passt zur Suche.' : filter ? `Noch kein Betrieb in der Stufe „${n.STATUS[filter]}“.` : 'Noch kein Betrieb. Lege oben den ersten an.')]);
@@ -180,7 +269,7 @@ function punkte(zeilen) {
   if (!zeilen.length) return el('p', { className: 'nichts' }, 'Noch nichts eingetragen.');
   return el('ul', { className: 'text' }, ...zeilen.map(z => el('li', {}, z.replace(/^\s*- /, '').replace(/^(\d{4}-\d{2}-\d{2}):/, (_, d) => datum(d) + ':'))));
 }
-const block = (titel, ...inhalt) => el('section', {}, el('h3', {}, titel), ...inhalt);
+const block = (titel, ...inhalt) => el('section', { className: 'feldkarte' }, el('h3', {}, titel), ...inhalt);
 const entferner = (b, titel, zeile, name, gruppe) => el('button', { type: 'button', className: 'rund', 'aria-label': `${name} entfernen`, title: 'Entfernen', onclick: () => entfernen(b, titel, zeile, gruppe) }, zeichen('x'));
 
 function karte(b) {
@@ -267,7 +356,8 @@ addEventListener('hashchange', ev => {
 });
 $('nav-betriebe').onclick = () => { filter = ''; $('suche').value = ''; if (weg().seite === 'betriebe') zeichne(); };
 $('suche').oninput = () => zeichne();
-$('neu').onclick = () => { if (!monat) return; $('anlegen-form').reset(); $('anlegen').showModal(); };
+function anlegen() { if (!monat) return; $('anlegen-form').reset(); $('anlegen').showModal(); }
+$('neu').onclick = $('neu-liste').onclick = anlegen;
 $('abbrechen').onclick = () => $('anlegen').close();
 $('anlegen-form').onsubmit = async e => {
   e.preventDefault(); const name = e.target.name.value; $('anlegen').close(); let id;
