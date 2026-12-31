@@ -1,5 +1,6 @@
 import { lies } from './notiz.js';
 import { Speicher } from './speicher.js';
+import * as konto from './konto.js';
 
 const STATUS = { gefunden: 'Gefunden', angefragt: 'Angefragt', kontaktiert: 'Kontaktiert', 'gespräch': 'Gespräch', angebot: 'Angebot', onboarding: 'Onboarding', kunde: 'Kunde', verloren: 'Verloren' };
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
@@ -39,7 +40,9 @@ function uebernehmen(karteAuch) {
   zeichne(karteAuch);
 }
 function stoerung(e) {
-  if (e.code === 401) abmelden(e.message); else melde(e.message, true);
+  if (e.code === 'anmeldung') abmelden(e.message);
+  else if (e.code === 401 || e.code === 403 || e.code === 404) frageSchluessel(e.message);
+  else melde(e.message, true);
 }
 async function sichern(daten, karteAuch = false) {
   const id = offen;
@@ -143,33 +146,60 @@ $('anlegen-form').onsubmit = async e => {
   } catch (f) { $('anlegen').close(); stoerung(f); }
 };
 
-// Anmeldung: Der Schlüssel bleibt nur in diesem Browser und geht nur an api.github.com
-const MERKER = 'dk-crm-schluessel';
-function abmelden(hinweis = '') {
-  localStorage.removeItem(MERKER); speicher = null; betriebe = []; offen = null; filter = '';
+// Anmeldung mit E-Mail und Passwort. Der GitHub-Schlüssel liegt im geschützten Konto und hier nur im Arbeitsspeicher
+const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen
+function leeren() {
+  speicher = null; betriebe = []; offen = null; filter = ''; $('suche').value = '';
   for (const id of ['liste', 'karte', 'zollstock']) $(id).replaceChildren();
-  $('suche').value = ''; zeige(false); $('hinweis').textContent = hinweis; $('hinweis').hidden = !hinweis;
 }
-function zeige(drin) {
-  document.body.classList.toggle('gesperrt', !drin);
-  $('anmeldung').hidden = drin;
-  for (const id of ['kopf', 'zollstock', 'flaeche']) $(id).hidden = !drin;
+function zeige(ansicht, hinweis = '') { // 'crm', 'anmeldung' oder 'schluessel'
+  document.body.classList.toggle('gesperrt', ansicht !== 'crm');
+  for (const id of ['anmeldung', 'schluessel']) $(id).hidden = id !== ansicht;
+  for (const id of ['kopf', 'zollstock', 'flaeche']) $(id).hidden = ansicht !== 'crm';
+  if (ansicht !== 'crm') { const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
 }
-async function anmelden(schluessel) {
+function abmelden(hinweis = '') { konto.abmelden(); leeren(); zeige('anmeldung', hinweis); }
+function frageSchluessel(hinweis = '') { leeren(); zeige('schluessel', hinweis); }
+
+async function oeffneCrm(schluessel) {
   speicher = new Speicher(schluessel);
   await laden();
-  localStorage.setItem(MERKER, schluessel);
-  zeige(true);
+  zeige('crm');
   if (betriebe.length && innerWidth > 820) { offen = sichtbar()[0].id; zeichne(true); }
 }
-$('anmelde-form').onsubmit = async e => {
+async function einsteigen() {
+  const schluessel = await konto.ladeSchluessel();
+  if (schluessel) await oeffneCrm(schluessel);
+  else if (localStorage.getItem(ALT)) {
+    await oeffneCrm(localStorage.getItem(ALT));
+    await konto.merkeSchluessel(localStorage.getItem(ALT));
+  } else return frageSchluessel();
+  localStorage.removeItem(ALT);
+}
+const absenden = (form, tun) => $(form).onsubmit = async e => {
   e.preventDefault();
-  const knopf = e.target.querySelector('button'); knopf.disabled = true;
-  try { await anmelden(e.target.schluessel.value.trim()); e.target.reset(); }
-  catch (f) { abmelden(f.message); }
-  finally { knopf.disabled = false; }
+  const knopf = e.submitter || e.target.querySelector('button'); knopf.disabled = true;
+  try { await tun(e.target); } finally { knopf.disabled = false; }
+};
+absenden('anmelde-form', async f => {
+  try { await konto.anmelden(f.email.value.trim(), f.passwort.value); f.passwort.value = ''; await einsteigen(); }
+  catch (e) { if (gesperrtWegen(e)) return; zeige('anmeldung', e.message); }
+});
+absenden('schluessel-form', async f => {
+  const s = f.schluessel.value.trim();
+  try { await oeffneCrm(s); await konto.merkeSchluessel(s); f.reset(); }
+  catch (e) { if (e.code === 'anmeldung') abmelden(e.message); else frageSchluessel(e.message); }
+});
+// Anmeldung stimmt, aber der hinterlegte GitHub-Schlüssel nicht mehr
+function gesperrtWegen(e) { if (![401, 403, 404].includes(e.code)) return false; frageSchluessel(e.message); return true; }
+$('vergessen').onclick = async () => {
+  const feld = $('anmelde-form').email;
+  if (!feld.reportValidity()) return;
+  try { await konto.passwortMail(feld.value.trim()); zeige('anmeldung', 'Wenn es das Konto gibt, ist die Mail unterwegs. Schau auch im Spam-Ordner nach.'); }
+  catch (e) { zeige('anmeldung', e.message); }
 };
 $('abmelden').onclick = () => abmelden();
+$('schluessel-abmelden').onclick = () => abmelden();
 
 // Änderungen von Claude oder vom anderen Gerät beim Zurückkommen übernehmen, laufende Eingaben nicht stören
 document.addEventListener('visibilitychange', () => {
@@ -178,6 +208,5 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('beforeunload', e => { if (offeneSpeicherungen) e.preventDefault(); });
 
-const gemerkt = localStorage.getItem(MERKER);
-zeige(!!gemerkt);
-if (gemerkt) anmelden(gemerkt).catch(stoerung);
+if (konto.gemerkt()) { zeige('crm'); konto.fortsetzen().then(einsteigen).catch(stoerung); }
+else zeige('anmeldung');

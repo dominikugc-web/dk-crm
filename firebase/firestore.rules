@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Nur Dominiks Konto, nur dieses eine Dokument. Alles andere ist gesperrt.
+    match /zugang/github {
+      allow read: if request.auth != null && request.auth.uid == 'dominik-crm';
+      allow write: if request.auth != null && request.auth.uid == 'dominik-crm'
+        && request.resource.data.keys().hasOnly(['schluessel'])
+        && request.resource.data.schluessel is string
+        && request.resource.data.schluessel.size() < 300;
+    }
+  }
+}

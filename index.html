@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#e3e9ec">
@@ -18,18 +18,26 @@
 <section class="anmeldung" id="anmeldung" hidden>
   <form class="form" id="anmelde-form">
     <h1>DK Visuals CRM</h1>
-    <p class="hinweis" id="hinweis" role="alert" hidden></p>
-    <input type="text" name="username" value="dk-crm" autocomplete="username" hidden>
-    <label>Zugangsschlüssel<input name="schluessel" type="password" autocomplete="current-password" required></label>
+    <p class="hinweis" role="alert" hidden></p>
+    <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+    <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
     <button class="knopf">Anmelden</button>
-    <details>
-      <summary>Ich habe noch keinen Schlüssel</summary>
-      <ol>
-        <li><a href="https://github.com/settings/personal-access-tokens/new?name=DK+CRM&amp;description=Zugang+zum+DK+Visuals+CRM&amp;target_name=dominikugc-web&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Schlüssel bei GitHub anlegen</a>, angemeldet als dominikugc-web</li>
-        <li>Bei „Repository access“ nur „Only select repositories“ und dort dk-crm-daten wählen</li>
-        <li>Unten auf „Generate token“ klicken und den Schlüssel hier einfügen</li>
-      </ol>
-    </details>
+    <button class="knopf leise" type="button" id="vergessen">Passwort festlegen oder vergessen</button>
+  </form>
+</section>
+<section class="anmeldung" id="schluessel" hidden>
+  <form class="form" id="schluessel-form">
+    <h1>Schlüssel für die Kundendaten</h1>
+    <p class="hinweis" role="alert" hidden></p>
+    <p>Einmal im Jahr braucht das CRM einen neuen Schlüssel von GitHub. Danach reichen wieder E-Mail und Passwort, auf allen Geräten.</p>
+    <ol>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=DK+CRM&amp;description=Zugang+zum+DK+Visuals+CRM&amp;target_name=dominikugc-web&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Schlüssel bei GitHub anlegen</a>, angemeldet als dominikugc-web</li>
+      <li>Bei „Repository access“ nur „Only select repositories“ und dort dk-crm-daten wählen</li>
+      <li>Unten auf „Generate token“ klicken und den Schlüssel hier einfügen</li>
+    </ol>
+    <label>Schlüssel<input name="schluessel" type="password" autocomplete="off" required></label>
+    <button class="knopf">Schlüssel speichern</button>
+    <button class="knopf leise" type="button" id="schluessel-abmelden">Abmelden</button>
   </form>
 </section>
 <header class="kopf" id="kopf" hidden>
