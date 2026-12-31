@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css?v=2">
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </head>
 <body class="gesperrt">
 <section class="anmeldung" id="anmeldung" hidden>
@@ -29,9 +29,14 @@
   <form class="form" id="neupasswort-form">
     <h1>Passwort festlegen</h1>
     <p class="hinweis" role="alert" hidden></p>
+    <div class="form" id="mail-link">
+      <p>Klicke in der Mail auf den Link und lege dort dein Passwort fest. Zeigt die Seite einen Fehler, kopiere den Link aus der Mail und nutze ihn hier.</p>
+      <label>Link aus der Mail<input name="link" type="text" autocomplete="off" inputmode="url"></label>
+    </div>
     <label>Neues Passwort, mindestens 12 Zeichen<input name="passwort" type="password" autocomplete="new-password" minlength="12" required></label>
     <label>Passwort wiederholen<input name="nochmal" type="password" autocomplete="new-password" minlength="12" required></label>
     <button class="knopf">Passwort speichern und anmelden</button>
+    <button class="knopf leise" type="button" id="zurueck-anmeldung">Zurück zur Anmeldung</button>
   </form>
 </section>
 <section class="anmeldung" id="schluessel" hidden>

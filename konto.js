@@ -42,7 +42,7 @@ export async function fortsetzen() {
   });
   ausweis = j.id_token; localStorage.setItem(MERKER, j.refresh_token);
 }
-export const passwortMail = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email });
+export const passwortMail = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email, continueUrl: 'https://dominikugc-web.github.io/dk-crm/' });
 export const setzePasswort = async (oobCode, newPassword) => (await post('resetPassword', { oobCode, newPassword })).email;
 
 const kopf = () => ({ Authorization: `Bearer ${ausweis}` });

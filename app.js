@@ -1,6 +1,6 @@
 import { lies } from './notiz.js';
 import { Speicher } from './speicher.js';
-import * as konto from './konto.js?v=3';
+import * as konto from './konto.js?v=4';
 
 const STATUS = { gefunden: 'Gefunden', angefragt: 'Angefragt', kontaktiert: 'Kontaktiert', 'gespräch': 'Gespräch', angebot: 'Angebot', onboarding: 'Onboarding', kunde: 'Kunde', verloren: 'Verloren' };
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
@@ -195,7 +195,7 @@ function gesperrtWegen(e) { if (![401, 403, 404].includes(e.code)) return false;
 $('vergessen').onclick = async () => {
   const feld = $('anmelde-form').email;
   if (!feld.reportValidity()) return;
-  try { await konto.passwortMail(feld.value.trim()); zeige('anmeldung', 'Wenn es das Konto gibt, ist die Mail unterwegs. Schau auch im Spam-Ordner nach.'); }
+  try { await konto.passwortMail(feld.value.trim()); neuesPasswort('', 'Wenn es das Konto gibt, ist die Mail unterwegs. Schau auch im Spam-Ordner nach.'); }
   catch (e) { zeige('anmeldung', e.message); }
 };
 $('abmelden').onclick = () => abmelden();
@@ -208,18 +208,26 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('beforeunload', e => { if (offeneSpeicherungen) e.preventDefault(); });
 
-// Link aus der Passwort-Mail: ?mode=resetPassword&oobCode=…
+// Passwort setzen: mit Code aus der Adresse oder mit eingefügtem Link aus der Mail
+let code = '';
+function neuesPasswort(c, hinweis) {
+  code = c; $('mail-link').hidden = !!c; $('neupasswort-form').link.required = !c; zeige('neupasswort', hinweis);
+}
+const codeAus = link => { try { return new URL(link.trim()).searchParams.get('oobCode') || ''; } catch { return ''; } };
+$('zurueck-anmeldung').onclick = () => zeige('anmeldung');
 const adresse = new URLSearchParams(location.search);
-const code = adresse.get('mode') === 'resetPassword' ? adresse.get('oobCode') : '';
+const ausAdresse = adresse.get('mode') === 'resetPassword' ? adresse.get('oobCode') : '';
 if (location.search) history.replaceState(null, '', location.pathname);
 absenden('neupasswort-form', async f => {
   if (f.passwort.value !== f.nochmal.value) return zeige('neupasswort', 'Die beiden Passwörter sind nicht gleich.');
+  const c = code || codeAus(f.link.value);
+  if (!c) return zeige('neupasswort', 'Das ist nicht der Link aus der Mail. Kopiere ihn vollständig.');
   try {
-    const email = await konto.setzePasswort(code, f.passwort.value);
+    const email = await konto.setzePasswort(c, f.passwort.value);
     await konto.anmelden(email, f.passwort.value); f.reset(); await einsteigen();
   } catch (e) { if (!gesperrtWegen(e)) zeige(e.code === 'anmeldung' ? 'anmeldung' : 'neupasswort', e.message); }
 });
 
-if (code) zeige('neupasswort');
+if (ausAdresse) neuesPasswort(ausAdresse);
 else if (konto.gemerkt()) { zeige('crm'); konto.fortsetzen().then(einsteigen).catch(stoerung); }
 else zeige('anmeldung');
