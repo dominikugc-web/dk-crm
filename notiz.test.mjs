@@ -38,15 +38,31 @@ test('Aufgaben anlegen, abhaken, entfernen', () => {
   assert.throws(() => n.hake(t, 'Aufgaben', a.zeile, true)); // woanders geändert
   assert.equal(n.lies(n.ersetze(t, 'Aufgaben', b.zeile)).aufgaben.length, 1);
 });
-test('Kunde bekommt die Checkliste genau einmal', () => {
-  let t = n.setzeStatus(N, 'kunde', '2027-01-01');
-  const anzahl = Object.values(n.CHECKLISTE).flat().length;
-  assert.equal(n.lies(t).checkliste.length, anzahl);
-  t = n.neuerPunkt(n.setzeStatus(t, 'kunde', '2027-01-01'), 'Extra', 'Webseite');
-  const c = n.lies(t).checkliste;
-  assert.equal(c.length, anzahl + 1);
-  assert.equal(c.find(p => p.text === 'Extra').gruppe, 'Webseite');
-  assert.equal(c.at(-1).gruppe, 'Werbung und Leads');
+test('Checkliste: Vorlage gilt, bis etwas geändert wird', () => {
+  const alle = n.PHASEN.flatMap(p => p.punkte), b = n.lies(N);
+  assert.deepEqual(b.phasen.flatMap(p => p.punkte.map(x => x.text)), alle);
+  assert.equal(b.phase, 'Plan festlegen');
+  let t = n.hake(N, 'Checkliste', b.phasen[0].punkte[0].zeile, true);
+  t = n.neuerPunkt(t, 'Extra', 'Webseite nachbauen');
+  const c = n.lies(t).phasen;
+  assert.equal(t.match(/## Checkliste/g).length, 1);
+  assert.equal(c[0].punkte[0].fertig, true);
+  assert.equal(c[1].punkte.at(-1).text, 'Extra');
+  assert.equal(c.flatMap(p => p.punkte).length, alle.length + 1);
+  for (const p of n.lies(t).phasen[0].punkte) t = n.ersetze(t, 'Checkliste', p.zeile);
+  assert.equal(n.lies(t).phasen[0].punkte.length, 0); // Entferntes kommt nicht zurück
+});
+test('Phase und Stufe gehen zusammen', () => {
+  const p = (t, name) => n.lies(n.setzePhase(t, name)), s = (t, st) => n.lies(n.setzeStatus(t, st, '2027-01-01'));
+  assert.equal(p(N, 'Webseite nachbauen').status, 'gefunden');
+  assert.equal(p(N, 'Gespräch und Angebot').status, 'kontaktiert');
+  const kunde = n.setzeStatus(N, 'kunde', '2027-01-01');
+  assert.equal(n.lies(kunde).phase, 'Start und Unterlagen');
+  assert.equal(p(kunde, 'Webseite nachbauen').status, 'kunde'); // nie herunterstufen
+  assert.equal(s(kunde, 'gefunden').phase, 'Plan festlegen');
+  assert.equal(s(n.setzePhase(kunde, 'Planbare Anfragen'), 'verloren').phase, 'Planbare Anfragen');
+  assert.equal(s(n.setzePhase(N, 'Gespräch und Angebot'), 'angebot').phase, 'Gespräch und Angebot');
+  assert.throws(() => n.setzePhase(N, 'x'));
 });
 test('Einnahmen im Monat: Umsetzung, Betreuung und Leads', () => {
   let t = n.neueEinnahme(N, '1900.50', '2027-01-15', 'Webseite');
