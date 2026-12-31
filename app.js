@@ -1,6 +1,6 @@
-import * as n from './notiz.js?v=5';
-import { Speicher } from './speicher.js?v=5';
-import * as konto from './konto.js?v=5';
+import * as n from './notiz.js?v=6';
+import { Speicher } from './speicher.js?v=6';
+import * as konto from './konto.js?v=6';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -37,9 +37,7 @@ function melde(text, { schlecht = false, zurueck } = {}) {
 }
 
 async function laden() {
-  document.body.classList.toggle('laedt', !betriebe.length);
-  try { await speicher.laden(); uebernehmen(); }
-  finally { document.body.classList.remove('laedt'); }
+  await speicher.laden(); uebernehmen();
 }
 function uebernehmen() {
   betriebe = speicher.liste().map(({ id, text }) => {
@@ -51,11 +49,13 @@ function uebernehmen() {
     const jetzt = heute().slice(0, 7), ziele = Object.keys(speicher.ziele()).sort();
     monat = ziele.includes(jetzt) ? jetzt : ziele.find(m => m > jetzt) || jetzt;
   }
+  delete document.body.dataset.lage;
   if (!$('kopf').hidden) zeichne();
 }
 function stoerung(e) {
   if (e.code === 'anmeldung') abmelden(e.message);
   else if ([401, 403, 404].includes(e.code)) frageSchluessel(e.message);
+  else if (!monat) document.body.dataset.lage = `${e.message} Lade danach die Seite neu.`;
   else melde(e.message, { schlecht: true });
 }
 async function speichere(tun, { form, fertig = 'Gespeichert', zurueck } = {}) {
@@ -88,6 +88,7 @@ function weg() {
 const zuBetrieb = id => '#/betrieb/' + encodeURIComponent(id);
 
 function zeichne() {
+  if (!monat) return; // noch nichts geladen
   const { seite, id } = weg(), offen = betriebe.find(b => b.id === id);
   $('uebersicht').hidden = seite !== 'uebersicht'; $('betriebe').hidden = seite === 'uebersicht';
   $('betriebe').classList.toggle('offen', !!offen);
@@ -266,7 +267,7 @@ addEventListener('hashchange', ev => {
 });
 $('nav-betriebe').onclick = () => { filter = ''; $('suche').value = ''; if (weg().seite === 'betriebe') zeichne(); };
 $('suche').oninput = () => zeichne();
-$('neu').onclick = () => { $('anlegen-form').reset(); $('anlegen').showModal(); };
+$('neu').onclick = () => { if (!monat) return; $('anlegen-form').reset(); $('anlegen').showModal(); };
 $('abbrechen').onclick = () => $('anlegen').close();
 $('anlegen-form').onsubmit = async e => {
   e.preventDefault(); const name = e.target.name.value; $('anlegen').close(); let id;
@@ -276,15 +277,15 @@ $('anlegen-form').onsubmit = async e => {
 // Anmeldung mit E-Mail und Passwort. Der GitHub-Schlüssel liegt im geschützten Konto und hier nur im Arbeitsspeicher
 const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen
 function leeren() {
-  speicher = null; betriebe = []; filter = ''; $('suche').value = '';
+  speicher = null; betriebe = []; filter = monat = ''; $('suche').value = '';
   for (const id of ['uebersicht', 'liste', 'karte', 'filter']) $(id).replaceChildren();
 }
 function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
   document.body.classList.toggle('gesperrt', ansicht !== 'crm');
   for (const id of ['anmeldung', 'schluessel', 'neupasswort']) $(id).hidden = id !== ansicht;
   $('kopf').hidden = ansicht !== 'crm';
-  if (ansicht === 'crm') zeichne();
-  else { $('uebersicht').hidden = $('betriebe').hidden = true; const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
+  if (ansicht === 'crm') { if (!monat) document.body.dataset.lage = 'Lädt …'; zeichne(); }
+  else { delete document.body.dataset.lage; $('uebersicht').hidden = $('betriebe').hidden = true; const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
 }
 function abmelden(hinweis = '') { konto.abmelden(); leeren(); zeige('anmeldung', hinweis); }
 function frageSchluessel(hinweis = '') { leeren(); zeige('schluessel', hinweis); }
