@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css?v=2">
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </head>
 <body class="gesperrt">
 <section class="anmeldung" id="anmeldung" hidden>
@@ -23,6 +23,15 @@
     <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
     <button class="knopf">Anmelden</button>
     <button class="knopf leise" type="button" id="vergessen">Passwort festlegen oder vergessen</button>
+  </form>
+</section>
+<section class="anmeldung" id="neupasswort" hidden>
+  <form class="form" id="neupasswort-form">
+    <h1>Passwort festlegen</h1>
+    <p class="hinweis" role="alert" hidden></p>
+    <label>Neues Passwort, mindestens 12 Zeichen<input name="passwort" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label>Passwort wiederholen<input name="nochmal" type="password" autocomplete="new-password" minlength="12" required></label>
+    <button class="knopf">Passwort speichern und anmelden</button>
   </form>
 </section>
 <section class="anmeldung" id="schluessel" hidden>

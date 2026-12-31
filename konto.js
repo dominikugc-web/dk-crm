@@ -10,6 +10,8 @@ const TEXTE = {
   INVALID_PASSWORD: 'E-Mail oder Passwort stimmt nicht.', INVALID_EMAIL: 'Diese E-Mail-Adresse ist nicht gültig.',
   TOO_MANY_ATTEMPTS_TRY_LATER: 'Zu viele Versuche. Warte ein paar Minuten oder setze das Passwort neu.',
   TOKEN_EXPIRED: 'Bitte melde dich neu an.', INVALID_REFRESH_TOKEN: 'Bitte melde dich neu an.',
+  EXPIRED_OOB_CODE: 'Der Link aus der Mail ist abgelaufen. Fordere einen neuen an.', INVALID_OOB_CODE: 'Der Link aus der Mail wurde schon benutzt oder ist ungültig. Fordere einen neuen an.',
+  WEAK_PASSWORD: 'Das Passwort ist zu kurz.',
   USER_NOT_FOUND: 'Bitte melde dich neu an.', USER_DISABLED: 'Dieses Konto ist gesperrt.',
 };
 
@@ -41,6 +43,7 @@ export async function fortsetzen() {
   ausweis = j.id_token; localStorage.setItem(MERKER, j.refresh_token);
 }
 export const passwortMail = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email });
+export const setzePasswort = async (oobCode, newPassword) => (await post('resetPassword', { oobCode, newPassword })).email;
 
 const kopf = () => ({ Authorization: `Bearer ${ausweis}` });
 export async function ladeSchluessel() {

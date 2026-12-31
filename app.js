@@ -1,6 +1,6 @@
 import { lies } from './notiz.js';
 import { Speicher } from './speicher.js';
-import * as konto from './konto.js';
+import * as konto from './konto.js?v=3';
 
 const STATUS = { gefunden: 'Gefunden', angefragt: 'Angefragt', kontaktiert: 'Kontaktiert', 'gespräch': 'Gespräch', angebot: 'Angebot', onboarding: 'Onboarding', kunde: 'Kunde', verloren: 'Verloren' };
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
@@ -152,9 +152,9 @@ function leeren() {
   speicher = null; betriebe = []; offen = null; filter = ''; $('suche').value = '';
   for (const id of ['liste', 'karte', 'zollstock']) $(id).replaceChildren();
 }
-function zeige(ansicht, hinweis = '') { // 'crm', 'anmeldung' oder 'schluessel'
+function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
   document.body.classList.toggle('gesperrt', ansicht !== 'crm');
-  for (const id of ['anmeldung', 'schluessel']) $(id).hidden = id !== ansicht;
+  for (const id of ['anmeldung', 'schluessel', 'neupasswort']) $(id).hidden = id !== ansicht;
   for (const id of ['kopf', 'zollstock', 'flaeche']) $(id).hidden = ansicht !== 'crm';
   if (ansicht !== 'crm') { const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
 }
@@ -208,5 +208,18 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('beforeunload', e => { if (offeneSpeicherungen) e.preventDefault(); });
 
-if (konto.gemerkt()) { zeige('crm'); konto.fortsetzen().then(einsteigen).catch(stoerung); }
+// Link aus der Passwort-Mail: ?mode=resetPassword&oobCode=…
+const adresse = new URLSearchParams(location.search);
+const code = adresse.get('mode') === 'resetPassword' ? adresse.get('oobCode') : '';
+if (location.search) history.replaceState(null, '', location.pathname);
+absenden('neupasswort-form', async f => {
+  if (f.passwort.value !== f.nochmal.value) return zeige('neupasswort', 'Die beiden Passwörter sind nicht gleich.');
+  try {
+    const email = await konto.setzePasswort(code, f.passwort.value);
+    await konto.anmelden(email, f.passwort.value); f.reset(); await einsteigen();
+  } catch (e) { if (!gesperrtWegen(e)) zeige(e.code === 'anmeldung' ? 'anmeldung' : 'neupasswort', e.message); }
+});
+
+if (code) zeige('neupasswort');
+else if (konto.gemerkt()) { zeige('crm'); konto.fortsetzen().then(einsteigen).catch(stoerung); }
 else zeige('anmeldung');

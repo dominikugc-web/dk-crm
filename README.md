@@ -5,4 +5,4 @@ Oberfläche ohne Daten. Die Betriebe liegen im privaten Repo `dk-crm-daten` und 
 
 Prüfen: `npm test`
 
-Nach Änderungen an `app.js` oder `style.css` die Nummer hinter `?v=` in `index.html` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.
+Nach Änderungen an `app.js`, `konto.js` oder `style.css` die Nummer hinter `?v=` in `index.html` und `app.js` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.
