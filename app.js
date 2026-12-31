@@ -1,10 +1,13 @@
-import * as n from './notiz.js?v=9';
-import { Speicher } from './speicher.js?v=9';
-import * as konto from './konto.js?v=9';
+import * as n from './notiz.js?v=10';
+import { Speicher } from './speicher.js?v=10';
+import * as konto from './konto.js?v=10';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=10';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
 let betriebe = [], filter = '', monat = '', zielAn, speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
+const OHNE = { zugang: null, stand: null, leistungen: null, fehler: '', zeit: 0, bereit: false };
+let fb = { ...OHNE };
 
 // Kleiner Baukasten: Text wird immer als Text gesetzt, nie als HTML
 function el(tag, eig = {}, ...kinder) {
@@ -296,6 +299,104 @@ function projekt(b, formular) {
       i ? el('h4', {}, 'Liegt hinter dir') : null, i ? el('ol', { className: 'phasen' }, ...b.phasen.slice(0, i).map(p => andere(p, false))) : null));
 }
 
+/* ---------- Angebote und Rechnungen (FastBill) ---------- */
+// Holt Angebote und Rechnungen und trägt neu bezahlte Rechnungen als Einnahme ein. FastBill erlaubt nur wenige Abfragen je Stunde
+async function abgleich(sofort) {
+  const lauf = fb;
+  if (!lauf.zugang || (!sofort && Date.now() - lauf.zeit < 6e5)) return;
+  lauf.zeit = Date.now();
+  try {
+    const stand = await lauf.zugang.belege();
+    if (lauf !== fb) return; // inzwischen abgemeldet
+    fb.stand = stand; fb.fehler = '';
+    for (const r of stand.rechnungen.filter(r => r.TYPE === 'outgoing' && r.STATE === 'paid')) {
+      const b = betriebe.find(x => x.fastbill_kunde === String(r.CUSTOMER_ID)), id = String(r.INVOICE_ID);
+      if (!b || (b.fastbill_gebucht || '').split(' ').includes(id)) continue;
+      const tag = [r.PAID_DATE, r.INVOICE_DATE].map(d => String(d).slice(0, 10)).find(d => d >= '2020');
+      await sichern(b.id, t => n.bucheRechnung(t, id, einmalig(r), tag, `Rechnung ${r.INVOICE_NUMBER}`), 'Rechnung bezahlt', { fertig: `Rechnung ${r.INVOICE_NUMBER} ist bezahlt` });
+    }
+  } catch (e) { if (lauf !== fb) return; fb.fehler = e.message; fb.zeit = 0; }
+  zeichne();
+}
+async function ladeFastbill() {
+  const lauf = fb;
+  try { const z = await konto.ladeZugang('fastbill'); if (lauf !== fb) return; if (z?.schluessel) fb.zugang = new FastBill(z); }
+  catch (e) { if (lauf !== fb) return; fb.fehler = e.message; }
+  fb.bereit = true; zeichne(); await abgleich();
+}
+function belege(b) {
+  const verbinden = text => el('button', { type: 'button', className: 'knopf leise', onclick: frageFastbill }, text);
+  if (!fb.bereit) return block('Angebote und Rechnungen', el('p', { className: 'nichts' }, 'Lädt …'));
+  if (!fb.zugang) return block('Angebote und Rechnungen', el('p', { className: fb.fehler ? 'spaet' : 'nichts' }, fb.fehler || 'Verbinde einmal dein FastBill-Konto. Danach erstellst du Angebote direkt hier.'), verbinden('FastBill verbinden'));
+  const meine = (l, art) => (b.fastbill_kunde && fb.stand ? fb.stand[l] : []).filter(x => String(x.CUSTOMER_ID) === b.fastbill_kunde).map(x => ({ x, ...art(x) }));
+  const zeilen = [
+    ...meine('angebote', x => ({ tag: x.ESTIMATE_DATE, titel: `Angebot ${x.ESTIMATE_NUMBER}`, stand: ANGEBOT[x.STATE], link: x.DOCUMENT_URL, ziel: 'PDF ansehen', offen: !['invoiced', 'rejected'].includes(x.STATE) })),
+    ...meine('rechnungen', x => ({ tag: x.INVOICE_DATE, titel: x.TYPE === 'draft' ? 'Rechnung' : `${x.TYPE === 'credit' ? 'Storno' : 'Rechnung'} ${x.INVOICE_NUMBER}`, stand: RECHNUNG[x.STATE], link: x.DETAILS_URL, ziel: x.TYPE === 'draft' ? 'Prüfen und abschließen' : 'In FastBill öffnen', spaet: x.STATE === 'overdue' })),
+  ].sort((p, q) => q.tag.localeCompare(p.tag));
+  const inRechnung = async (ev, a) => {
+    ev.target.disabled = true; melde('Bereitet Rechnung vor …');
+    try { await fb.zugang.rechnung(a); melde('Entwurf liegt in FastBill'); } catch (e) { melde(e.message, { schlecht: true }); }
+    await abgleich(true);
+  };
+  return block('Angebote und Rechnungen',
+    fb.fehler ? el('p', { className: 'spaet' }, fb.fehler) : null,
+    !fb.stand && !fb.fehler ? el('p', { className: 'nichts' }, 'Lädt …') : null,
+    fb.stand && !zeilen.length ? el('p', { className: 'nichts' }, 'Noch kein Angebot für diesen Betrieb.') : null,
+    zeilen.length ? el('ul', { className: 'belege' }, ...zeilen.map(z => el('li', {},
+      el('div', {}, el('strong', {}, z.titel), el('b', {}, euro(Number(z.x.TOTAL)))),
+      el('small', { className: z.spaet ? 'spaet' : '' }, `${z.stand || z.x.STATE}, ${datum(z.tag.slice(0, 10))}`),
+      el('div', { className: 'tun' },
+        /^https:\/\/my\.fastbill\.com\//.test(z.link) ? el('a', { href: z.link, target: '_blank', rel: 'noopener noreferrer' }, z.ziel) : null,
+        z.offen ? el('button', { type: 'button', className: 'textknopf', onclick: ev => inRechnung(ev, z.x) }, 'Rechnung vorbereiten') : null)))) : null,
+    el('div', { className: 'weiter' }, el('button', { type: 'button', className: 'knopf', onclick: () => schreibeAngebot(b) }, 'Angebot erstellen'),
+      fb.fehler ? verbinden('Neu verbinden') : null,
+      el('button', { type: 'button', className: 'textknopf', onclick: ev => { ev.target.disabled = true; melde('Aktualisiert …'); abgleich(true).then(() => fb.fehler ? melde(fb.fehler, { schlecht: true }) : melde('Aktualisiert')); } }, 'Aktualisieren')));
+}
+
+const hinweisIn = (form, text) => { const h = form.querySelector('.hinweis'); h.textContent = text; h.hidden = !text; if (text) h.scrollIntoView({ block: 'nearest' }); };
+function frageFastbill() {
+  const f = $('fastbill-form'); f.reset(); f.email.value = konto.email(); hinweisIn(f, ''); $('fastbill').showModal();
+}
+async function schreibeAngebot(b) {
+  const f = $('angebot-form'), d = $('angebot'), zugang = fb.zugang, geld = { type: 'number', min: 0, step: '0.01', inputMode: 'decimal' };
+  $('angebot-titel').textContent = `Angebot für ${b.name}`; hinweisIn(f, ''); $('angebot-senden').disabled = true;
+  $('angebot-inhalt').replaceChildren(el('p', { className: 'nichts' }, 'Lädt deine Leistungen …')); d.showModal();
+  try { fb.leistungen ||= await zugang.leistungen(); } catch (e) { return hinweisIn(f, e.message); }
+  if (zugang !== fb.zugang) return;
+  const a = anschrift(b.adresse, b.ort), feld = (name, titel, wert, eig = {}) => el('label', {}, titel, el('input', { name, defaultValue: wert || '', autocomplete: 'off', ...eig }));
+  const zeilen = fb.leistungen.map(l => ({ l, an: el('input', { type: 'checkbox' }), menge: el('input', { ...geld, min: 0.01, defaultValue: 1, 'aria-label': `Menge ${l.TITLE}` }), preis: el('input', { ...geld, defaultValue: Number(l.UNIT_PRICE), 'aria-label': `Preis ${l.TITLE} in Euro` }) }));
+  const eigen = { text: el('input', { maxLength: 200, autocomplete: 'off' }), preis: el('input', { ...geld }) }, summe = el('strong', { 'aria-live': 'polite' });
+  const gewaehlt = () => [
+    ...zeilen.filter(z => z.an.checked).map(z => ({ text: [z.l.TITLE, z.l.DESCRIPTION].filter(Boolean).join('\n'), menge: Number(z.menge.value), einheit: z.l.UNIT, preis: Number(z.preis.value) })),
+    ...(eigen.text.value.trim() ? [{ text: eigen.text.value.trim(), menge: 1, einheit: 'pauschal', preis: Number(eigen.preis.value) }] : [])];
+  const gesamt = () => Math.round(gewaehlt().reduce((x, p) => x + p.menge * p.preis, 0) * 100) / 100;
+  const rechne = () => { for (const z of zeilen) z.menge.disabled = z.preis.disabled = !z.an.checked; eigen.preis.required = !!eigen.text.value.trim(); eigen.text.required = !!eigen.preis.value; summe.textContent = euro(gesamt()); };
+  $('angebot-inhalt').replaceChildren(...[
+    b.fastbill_kunde ? null : el('div', { className: 'form paar' }, feld('firma', 'Firma', b.name, { required: true }), feld('strasse', 'Straße und Hausnummer', a.strasse, { required: true }), feld('plz', 'Postleitzahl', a.plz, { required: true, pattern: '\\d{5}', inputMode: 'numeric' }), feld('ort', 'Ort', a.ort, { required: true }), feld('email', 'E-Mail', b.email, { type: 'email' })),
+    el('ul', { className: 'leistungen' }, ...zeilen.map(z => el('li', {}, el('label', {}, z.an, el('span', {}, z.l.TITLE, z.l.UNIT ? el('small', {}, z.l.UNIT) : null)), z.menge, el('span', { 'aria-hidden': 'true' }, '×'), z.preis, el('span', { 'aria-hidden': 'true' }, '€')))),
+    fb.leistungen.length ? null : el('p', { className: 'nichts' }, 'In FastBill sind noch keine Leistungen angelegt.'),
+    el('div', { className: 'form eigene' }, el('label', {}, 'Eigene Position', eigen.text), el('label', {}, 'Preis in €', eigen.preis)),
+    el('p', { className: 'summe' }, 'Gesamt', summe)].filter(Boolean));
+  $('angebot-inhalt').oninput = () => { hinweisIn(f, ''); rechne(); }; rechne(); $('angebot-senden').disabled = false;
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const positionen = gewaehlt(), betrag = gesamt(), knopf = $('angebot-senden');
+    if (!betrag) return hinweisIn(f, 'Wähle mindestens eine Leistung mit Preis aus.');
+    knopf.disabled = true; hinweisIn(f, '');
+    try {
+      let kunde = b.fastbill_kunde;
+      if (!kunde) {
+        kunde = await zugang.kunde(Object.fromEntries(['firma', 'strasse', 'plz', 'ort', 'email'].map(k => [k, f.elements[k].value.trim()])));
+        await speicher.aendern(b.id, t => n.setze(t, 'fastbill_kunde', kunde), 'FastBill-Kunde'); b.fastbill_kunde = kunde;
+      }
+      const nr = await zugang.angebot(kunde, positionen, inTagen(30));
+      d.close();
+      await sichern(b.id, t => n.protokolliere(n.setze(t, 'angebotswert', String(betrag)), `Angebot ${nr} über ${euro(betrag)} erstellt`, heute()), `Angebot ${nr}`, { fertig: `Angebot ${nr} erstellt` });
+      await abgleich(true);
+    } catch (e) { if (d.open) hinweisIn(f, e.message); else melde(e.message, { schlecht: true }); }
+    finally { knopf.disabled = false; }
+  };
+}
+
 function karte(b) {
   const id = weg().id;
   if (!b) return tausche($('karte'), '', el('p', { className: 'nichts' }, id && betriebe.length ? 'Diesen Betrieb gibt es nicht mehr.' : 'Wähle links einen Betrieb aus.'));
@@ -353,6 +454,7 @@ function karte(b) {
           formular('', f => sichern(b.id, t => n.protokolliere(t, f.eintrag.value, heute()), 'Kontaktverlauf', { form: f, fertig: 'Eingetragen' }),
             el('label', {}, 'Neuer Eintrag mit heutigem Datum', el('input', { name: 'eintrag', required: true, maxLength: 500, autocomplete: 'off', 'data-k': 'neu-eintrag' })), el('button', { className: 'knopf' }, 'Eintragen')))),
       el('div', {},
+        b.fehler ? null : belege(b),
         ...(istKunde ? [geldblock] : []),
         ...(istKunde ? [
           block('Einmalige Einnahmen',
@@ -402,12 +504,15 @@ function frageLoeschen(b) {
   $('loeschen').showModal();
 }
 $('behalten').onclick = () => $('loeschen').close();
+$('angebot-abbrechen').onclick = () => $('angebot').close();
+$('fastbill-abbrechen').onclick = () => $('fastbill').close();
 
 // Anmeldung mit E-Mail und Passwort. Der GitHub-Schlüssel liegt im geschützten Konto und hier nur im Arbeitsspeicher
 const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen
 function leeren() {
-  speicher = null; betriebe = []; filter = monat = ''; $('suche').value = '';
-  for (const id of ['uebersicht', 'liste', 'karte', 'filter']) $(id).replaceChildren();
+  speicher = null; fb = { ...OHNE }; betriebe = []; filter = monat = ''; $('suche').value = '';
+  for (const id of ['uebersicht', 'liste', 'karte', 'filter', 'angebot-inhalt']) $(id).replaceChildren();
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
 }
 function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
   document.body.classList.toggle('gesperrt', ansicht !== 'crm');
@@ -423,13 +528,14 @@ async function oeffneCrm(schluessel) {
   speicher = new Speicher(schluessel);
   await laden();
   zeige('crm');
+  ladeFastbill();
 }
 async function einsteigen() {
-  const schluessel = await konto.ladeSchluessel();
+  const schluessel = (await konto.ladeZugang('github'))?.schluessel;
   if (schluessel) await oeffneCrm(schluessel);
   else if (localStorage.getItem(ALT)) {
     await oeffneCrm(localStorage.getItem(ALT));
-    await konto.merkeSchluessel(localStorage.getItem(ALT));
+    await konto.merkeZugang('github', { schluessel: localStorage.getItem(ALT) });
   } else return frageSchluessel();
   localStorage.removeItem(ALT);
 }
@@ -444,8 +550,16 @@ absenden('anmelde-form', async f => {
 });
 absenden('schluessel-form', async f => {
   const s = f.schluessel.value.trim();
-  try { await oeffneCrm(s); await konto.merkeSchluessel(s); f.reset(); }
+  try { await oeffneCrm(s); await konto.merkeZugang('github', { schluessel: s }); f.reset(); }
   catch (e) { if (e.code === 'anmeldung') abmelden(e.message); else frageSchluessel(e.message); }
+});
+absenden('fastbill-form', async f => {
+  const z = { email: f.email.value.trim(), schluessel: f.schluessel.value.trim() };
+  try {
+    if (!/^[!-~]+$/.test(z.email + z.schluessel)) throw new Error('E-Mail oder Schlüssel enthält Zeichen, die nicht dazugehören.');
+    const zugang = new FastBill(z); await zugang.pruefe(); await konto.merkeZugang('fastbill', z);
+    fb = { ...OHNE, zugang, bereit: true }; f.reset(); $('fastbill').close(); melde('FastBill ist verbunden'); await abgleich();
+  } catch (e) { hinweisIn(f, e.message); }
 });
 // Anmeldung stimmt, aber der hinterlegte GitHub-Schlüssel nicht mehr
 function gesperrtWegen(e) { if (![401, 403, 404].includes(e.code)) return false; frageSchluessel(e.message); return true; }
@@ -461,7 +575,7 @@ $('schluessel-abmelden').onclick = () => abmelden();
 // Änderungen von Claude oder vom anderen Gerät beim Zurückkommen übernehmen, laufende Eingaben nicht stören
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && speicher && !offeneSpeicherungen)
-    laden().catch(stoerung);
+    laden().then(() => abgleich()).catch(stoerung);
 });
 addEventListener('beforeunload', e => { if (offeneSpeicherungen) e.preventDefault(); });
 

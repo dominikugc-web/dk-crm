@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as n from './notiz.js';
+import { einmalig, anschrift } from './fastbill.js';
 
 const N = '---\ntags: [crm]\nstatus: gefunden\ntelefon: "02689 1"\npotenzial:\n---\n\n# A\n\n## Befund\n- x: "y"\n\n## Kontaktverlauf\n\n## Ende\n- z\n';
 
@@ -75,3 +76,24 @@ test('Einnahmen im Monat: Umsetzung, Betreuung und Leads', () => {
   assert.equal(im('2027-02').summe, 149); assert.equal(im('2027-03').summe, 0);
 });
 test('Neue Notiz ist lesbar', () => assert.equal(n.lies(n.neueNotiz('B')).status, 'gefunden'));
+test('Bezahlte Rechnung zählt genau einmal, auch nach dem Entfernen', () => {
+  let t = n.bucheRechnung(N, '12', 2000, '2027-01-15', 'Rechnung 1');
+  assert.deepEqual(n.lies(t).einnahmen.map(e => [e.betrag, e.text]), [[2000, 'Rechnung 1']]);
+  assert.equal(n.bucheRechnung(t, '12', 2000, '2027-01-15', 'Rechnung 1'), t);
+  t = n.ersetze(t, 'Einnahmen', n.lies(t).einnahmen[0].zeile);
+  assert.equal(n.bucheRechnung(t, '12', 2000, '2027-01-15', 'Rechnung 1'), t);
+  t = n.bucheRechnung(t, '1', 0, '2027-01-15', 'nur Betreuung');
+  assert.deepEqual([n.lies(t).einnahmen.length, n.lies(t).fastbill_gebucht], [0, '12 1']);
+});
+test('Betreuung und Leads aus der Rechnung zählen nicht doppelt', () => {
+  const p = (DESCRIPTION, COMPLETE_NET) => ({ DESCRIPTION, COMPLETE_NET });
+  assert.equal(einmalig({ SUB_TOTAL: 2099.5, ITEMS: [p('Neue Webseite', 2000), p('Betreuung Basis', 99.5)] }), 2000);
+  assert.equal(einmalig({ SUB_TOTAL: 900, ITEMS: [p('Webseite', '1000')] }), 900); // Rabatt auf die ganze Rechnung
+  assert.equal(einmalig({ SUB_TOTAL: 100, ITEMS: [p('Leads Januar', 100)] }), 0);
+  assert.equal(einmalig({ SUB_TOTAL: 50, ITEMS: [p('Leadsystem', 50)] }), 50);
+});
+test('Adresse wird in Straße, Postleitzahl und Ort zerlegt', () => {
+  assert.deepEqual(anschrift('Hauptstr. 1a, 56307 Dernbach'), { strasse: 'Hauptstr. 1a', plz: '56307', ort: 'Dernbach' });
+  assert.deepEqual(anschrift('Hauptstr. 1', 'Puderbach'), { strasse: 'Hauptstr. 1', plz: '', ort: 'Puderbach' });
+  assert.deepEqual(anschrift(undefined, undefined), { strasse: '', plz: '', ort: '' });
+});

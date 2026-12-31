@@ -3,7 +3,7 @@ export const STATUS = { gefunden: 'Gefunden', kontaktiert: 'Kontaktiert', angebo
 const FRUEHER = { angefragt: 'kontaktiert', 'gespräch': 'kontaktiert', onboarding: 'kunde' };
 const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreuung', 'lead_preis'];
 export const FELDER = ['status', 'phase', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'email', 'webseite',
-  'potenzial', 'quelle', ...ZAHL, ...DATUM];
+  'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht'];
 // Der Weg eines Betriebs. Jede Phase hat ihre eigene Checkliste und gehört zu einer oder zwei Stufen
 export const PHASEN = [
   { name: 'Plan festlegen', stufen: ['gefunden'], punkte: ['Betrieb und Webseite angesehen', 'Festgelegt, was wir verbessern', 'Festgelegt, was wir automatisieren', 'Weg zu planbaren Anfragen festgelegt'] },
@@ -127,6 +127,12 @@ export function neueEinnahme(text, betrag, datum, wofuer) {
   if (!istZahl(String(betrag)) || !Number(betrag)) throw fehler(400, 'Bitte einen Betrag über 0 eingeben.');
   if (!istDatum(datum)) throw fehler(400, 'Bitte ein gültiges Datum wählen.');
   return anhaengen(text, 'Einnahmen', `- ${datum}: ${betrag} € ${glatt(wofuer)}`.trimEnd());
+}
+// Bezahlte Rechnung aus FastBill, jede nur einmal. Entfernt Dominik die Einnahme wieder, bleibt sie weg
+export function bucheRechnung(text, id, betrag, datum, wofuer) {
+  const gebucht = (lies(text).fastbill_gebucht || '').split(' ').filter(Boolean);
+  if (gebucht.includes(id)) return text;
+  return setze(betrag ? neueEinnahme(text, betrag, datum, wofuer) : text, 'fastbill_gebucht', [...gebucht, id].join(' '));
 }
 // Der Preis steht mit in der Zeile, damit eine spätere Preisänderung alte Monate nicht verändert
 export function setzeLeads(text, monat, anzahl, preis) {

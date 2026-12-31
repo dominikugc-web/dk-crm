@@ -1,7 +1,7 @@
-// Anmeldung mit E-Mail und Passwort (Firebase, Projekt dk-visuals-crm). Im geschützten Bereich liegt nur der GitHub-Schlüssel.
+// Anmeldung mit E-Mail und Passwort (Firebase, Projekt dk-visuals-crm). Im geschützten Bereich liegen nur die Zugänge zu GitHub und FastBill.
 // API ist eine öffentliche Projektkennung, kein Geheimnis. Den Schutz machen Passwort und Datenbankregeln.
 const API = 'AIzaSyD4WdZhbV2fqa2zEoK7xXLxBcSz4-OJgSA';
-const DOKUMENT = 'https://firestore.googleapis.com/v1/projects/dk-visuals-crm/databases/(default)/documents/zugang/github';
+const DOKUMENT = 'https://firestore.googleapis.com/v1/projects/dk-visuals-crm/databases/(default)/documents/zugang/';
 const MERKER = 'dk-crm-sitzung';
 const fehler = (code, text) => Object.assign(new Error(text), { code });
 
@@ -30,6 +30,7 @@ const post = (pfad, daten) => ruf(`https://identitytoolkit.googleapis.com/v1/acc
 
 let ausweis = '';
 export const gemerkt = () => !!localStorage.getItem(MERKER);
+export const email = () => { try { return JSON.parse(atob(ausweis.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch { return ''; } };
 export function abmelden() { ausweis = ''; localStorage.removeItem(MERKER); }
 
 export async function anmelden(email, passwort) {
@@ -46,15 +47,16 @@ export const passwortMail = email => post('sendOobCode', { requestType: 'PASSWOR
 export const setzePasswort = async (oobCode, newPassword) => (await post('resetPassword', { oobCode, newPassword })).email;
 
 const kopf = () => ({ Authorization: `Bearer ${ausweis}` });
-export async function ladeSchluessel() {
-  try { return (await ruf(DOKUMENT, { headers: kopf() })).fields?.schluessel?.stringValue || ''; }
+// name: 'github' oder 'fastbill'. Ergebnis ist null, solange nichts hinterlegt ist
+export async function ladeZugang(name) {
+  try { return Object.fromEntries(Object.entries((await ruf(DOKUMENT + name, { headers: kopf() })).fields || {}).map(([k, v]) => [k, v.stringValue])); }
   catch (e) {
-    if (e.status === 404) return '';
+    if (e.status === 404) return null;
     if (e.status === 403) throw fehler('anmeldung', 'Dieses Konto hat keinen Zugriff auf das CRM.');
     throw e;
   }
 }
-export async function merkeSchluessel(schluessel) {
+export async function merkeZugang(name, werte) {
   await fortsetzen(); // der Ausweis gilt nur eine Stunde
-  await ruf(DOKUMENT, { method: 'PATCH', headers: { ...kopf(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { schluessel: { stringValue: schluessel } } }) });
+  await ruf(DOKUMENT + name, { method: 'PATCH', headers: { ...kopf(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(werte).map(([k, v]) => [k, { stringValue: v }])) }) });
 }

@@ -185,6 +185,13 @@ a.kachel:hover { border-color: #4a5bc4; }
 dialog { border: 1px solid #3a478a; border-radius: 14px; padding: 24px; width: min(420px, 92vw); background: var(--blatt); color: var(--tinte); }
 .knopf.weg { justify-self: start; color: var(--rot); } .knopf.gefahr { background: #c93542; box-shadow: none; }
 #loeschen p { margin: 0; color: var(--leise); } #loeschen h2 { overflow-wrap: anywhere; }
+.belege li { padding: 10px 0; border-bottom: 1px solid var(--linie); } .belege li > div { display: flex; justify-content: space-between; gap: 12px; } .belege b { font-variant-numeric: tabular-nums; } .belege small { font-size: 14px; color: var(--leise); }
+.belege .tun { flex-wrap: wrap; align-items: center; gap: 0 18px; } .belege .tun a { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; }
+#angebot { width: min(640px, 94vw); } dialog h2 { overflow-wrap: anywhere; } dialog p { margin: 0; } #fastbill p:not(.hinweis) { color: var(--leise); }
+#angebot-inhalt .paar { margin: 0; }
+.leistungen li { display: grid; grid-template-columns: minmax(0, 1fr) 74px auto 112px auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--linie); }
+.leistungen label { display: flex; align-items: center; gap: 12px; min-height: 42px; font-size: 16px; color: var(--tinte); cursor: pointer; } .leistungen small { display: block; font-size: 14px; color: var(--leise); } .leistungen input:disabled { opacity: .45; }
+.eigene { grid-template-columns: minmax(0, 1fr) 130px; } .summe { display: flex; justify-content: space-between; align-items: baseline; } .summe strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 dialog::backdrop { background: rgb(3 4 12 / .7); }
 .reihe { display: flex; gap: 10px; justify-content: flex-end; }
 
@@ -193,7 +200,7 @@ dialog::backdrop { background: rgb(3 4 12 / .7); }
 .anmeldung > form { background: var(--blatt); border: 1px solid var(--linie); border-radius: 14px; padding: 28px; width: min(480px, 100%); }
 .anmeldung h1 { font-size: 28px; } .anmeldung p { margin: 0; }
 .anmeldung ol { margin: 0; padding-left: 20px; } .anmeldung li { margin: 4px 0; }
-.anmeldung .hinweis { color: var(--rot); font-weight: 600; }
+.hinweis { color: var(--rot); font-weight: 600; }
 body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; padding: 24px; text-align: center; display: grid; place-items: center; color: var(--leise); }
 
 @media (max-width: 1380px) { .arbeit { grid-template-columns: minmax(0, 1fr); } .arbeit > * { max-width: 760px; } #betriebe { grid-template-columns: 330px minmax(0, 1fr); } }
@@ -222,5 +229,6 @@ body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; p
   input[type=checkbox] { width: 24px; height: 24px; } .knopf, input:not([type=checkbox], [type=radio]), select { min-height: 46px; } .rund { width: 44px; height: 44px; }
   #meldung { right: 16px; left: 16px; justify-content: space-between; bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
+@media (max-width: 560px) { .leistungen li { grid-template-columns: 74px auto minmax(0, 1fr) auto; } .leistungen label { grid-column: 1 / -1; } dialog { padding: 18px 16px; } }
 @media (max-width: 380px) { .ringreihe { gap: 10px; } .ring { width: 112px; } .paar, .zeile-form.drei { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
