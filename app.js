@@ -1,13 +1,16 @@
-import * as n from './notiz.js?v=10';
-import { Speicher } from './speicher.js?v=10';
-import * as konto from './konto.js?v=10';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=10';
+import * as n from './notiz.js?v=11';
+import { Speicher } from './speicher.js?v=11';
+import * as konto from './konto.js?v=11';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=11';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
 let betriebe = [], filter = '', monat = '', zielAn, speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
 const OHNE = { zugang: null, stand: null, leistungen: null, fehler: '', zeit: 0, bereit: false };
 let fb = { ...OHNE };
+
+// Kein Zoom beim Doppeltippen; touch-action allein ändert das in Safari auf dem iPhone nicht. Zwei Finger zoomen weiter.
+addEventListener('dblclick', e => e.preventDefault());
 
 // Kleiner Baukasten: Text wird immer als Text gesetzt, nie als HTML
 function el(tag, eig = {}, ...kinder) {
