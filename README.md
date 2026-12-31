@@ -4,3 +4,5 @@ Oberfläche ohne Daten. Die Betriebe liegen im privaten Repo `dk-crm-daten` und 
 **Niemals Kundendaten oder Schlüssel in dieses Repo legen, es ist öffentlich.**
 
 Prüfen: `npm test`
+
+Nach Änderungen an `app.js` oder `style.css` die Nummer hinter `?v=` in `index.html` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.
