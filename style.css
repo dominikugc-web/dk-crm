@@ -71,6 +71,10 @@ summary small { margin-left: 10px; font-weight: 400; font-size: 14px; color: var
 .gruss { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 h1 { font-size: 26px; letter-spacing: -.01em; } .gruss p { margin: 2px 0 0; color: var(--leise); }
 h2 { font-size: 18px; } .feldkarte h3 { font-size: 15px; }
+.anfragen { grid-column: 1 / -1; } section.anfragen { border-color: #4a5bc4; background: linear-gradient(100deg, #345ff03d, #7c3aed3d), var(--blatt); }
+.anfragen ul { list-style: none; margin: 0; padding: 0; } .anfragen li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid #33408a; } .anfragen li:last-child { padding-bottom: 0; } .anfragen li p { margin: 0; }
+.anfragen strong { display: block; font-size: 18px; overflow-wrap: anywhere; } .anfragen small { color: var(--leise); font-size: 14px; } .anfragen .wege { display: flex; flex-wrap: wrap; gap: 0 20px; } .anfragen .wege a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
+@media (min-width: 901px) { .anfragen li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; align-items: center; gap: 20px; } .anfragen .wege { flex-direction: column; } }
 .kacheln { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .kachel { grid-column: span 4; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; border: 1px solid var(--linie); border-radius: 14px; background: linear-gradient(165deg, #0e1330, #0a0d1f 70%); color: inherit; text-decoration: none; }
 .kachel:nth-child(-n + 4) { grid-column: span 3; }

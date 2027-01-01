@@ -152,6 +152,16 @@ export function setzeStatus(text, status, heute) {
   return t;
 }
 
+// Anfrage von der Webseite eintragen. Vorhandene Angaben bleiben stehen, dieselbe Anfrage zählt nur einmal
+export function trageAnfrageEin(text, a, heute) {
+  const eintrag = glatt(`Anfrage über die Webseite: ${a.wunsch}. ${[a.name, a.telefon, a.email].filter(Boolean).join(', ')} (Nr. ${a.id})`);
+  if (text.includes(eintrag)) return text;
+  const b = lies(text);
+  for (const [feld, neu] of [['ansprechperson', a.name], ['telefon', a.telefon], ['email', a.email], ['quelle', 'Webseite']]) if (neu && !b[feld]) text = setze(text, feld, neu);
+  if (['gefunden', 'verloren'].includes(b.status)) text = setzeStatus(text, 'kontaktiert', heute);
+  return neueAufgabe(protokolliere(text, eintrag, a.tag), `${a.telefon ? 'Zurückrufen' : 'Antworten'}: ${a.name}`, heute);
+}
+
 // Eine Phase weiter vorn hebt die Stufe an. Zurückblättern stuft einen Betrieb nie herunter
 export function stufeBei(b, phase) {
   const ziel = PHASEN.find(p => p.name === phase)?.stufen[0], rang = Object.keys(STATUS);

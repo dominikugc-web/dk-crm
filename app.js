@@ -1,13 +1,13 @@
-import * as n from './notiz.js?v=11';
-import { Speicher } from './speicher.js?v=11';
-import * as konto from './konto.js?v=11';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=11';
+import * as n from './notiz.js?v=12';
+import { Speicher, dateiname } from './speicher.js?v=12';
+import * as konto from './konto.js?v=12';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=12';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
 let betriebe = [], filter = '', monat = '', zielAn, speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
 const OHNE = { zugang: null, stand: null, leistungen: null, fehler: '', zeit: 0, bereit: false };
-let fb = { ...OHNE };
+let fb = { ...OHNE }, anfragen = [], anfragenFehler = '';
 
 // Kein Zoom beim Doppeltippen; touch-action allein ändert das in Safari auf dem iPhone nicht. Zwei Finger zoomen weiter.
 addEventListener('dblclick', e => e.preventDefault());
@@ -136,8 +136,9 @@ function uebersicht() {
   tausche($('uebersicht'), 'uebersicht',
     el('header', { className: 'gruss' },
       el('div', {}, el('h1', {}, `${std < 11 && std > 3 ? 'Guten Morgen' : std < 18 && std > 3 ? 'Guten Tag' : 'Guten Abend'}, Dominik`),
-        el('p', {}, `${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. ${faellig.length ? mehrzahl(faellig.length, 'Aufgabe ist', 'Aufgaben sind') + ' fällig.' : 'Heute ist nichts fällig.'}`)),
+        el('p', {}, `${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. ${anfragen.length ? mehrzahl(anfragen.length, 'neue Anfrage', 'neue Anfragen') + '. ' : ''}${faellig.length ? mehrzahl(faellig.length, 'Aufgabe ist', 'Aufgaben sind') + ' fällig.' : 'Heute ist nichts fällig.'}`)),
       el('button', { type: 'button', className: 'knopf mit-bild nur-pc', onclick: anlegen }, zeichen('plus'), 'Betrieb anlegen')),
+    neueAnfragen(),
     el('div', { className: 'kacheln' },
       kachel('euro', `Einnahmen im ${kurz}`, euro(e.summe), [ziel ? `von ${euro(ziel)}` : 'kein Ziel gesetzt', vor ? el('span', { className: diff < 0 ? 'minus' : 'plus' }, `${diff < 0 ? '−' : '+'}${euro(Math.abs(diff))} zum Vormonat`) : ''], ziel ? { extra: balken(e.summe / ziel, `${Math.round(e.summe / ziel * 100)} Prozent des Ziels`) } : {}),
       kachel('trending-up', `Einnahmen ${jahr}`, euro(imJahr), monat.endsWith('-01') ? 'nur Januar' : `Januar bis ${kurz}`),
@@ -151,6 +152,33 @@ function uebersicht() {
     felderKarte('drittel', 't-beste', kopfzeile('t-beste', 'Beste Betriebe', el('a', zurStufe('gefunden'), 'Alle ansehen')), ...besteBetriebe()),
     felderKarte('drittel', 't-projekte', kopfzeile('t-projekte', 'Laufende Projekte'), ...projekte()),
     felderKarte('drittel', 't-ring', kopfzeile('t-ring', 'Kunden und Stufen'), ...ring()));
+}
+
+/* ---------- Anfragen von der Webseite ---------- */
+function neueAnfragen() {
+  if (!anfragen.length) return anfragenFehler ? el('p', { className: 'anfragen spaet' }, anfragenFehler) : null;
+  return felderKarte('anfragen', 't-anfragen', kopfzeile('t-anfragen', anfragen.length === 1 ? 'Neue Anfrage' : `Neue Anfragen (${anfragen.length})`), el('ul', {}, ...anfragen.map(a => el('li', {},
+    el('div', {}, el('strong', {}, a.betrieb), el('small', {}, `${a.name}, ${new Date(a.zeit).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} Uhr`)),
+    el('p', {}, a.wunsch),
+    el('p', { className: 'wege' }, a.telefon ? el('a', { href: 'tel:' + a.telefon.replace(/[^+\d]/g, '') }, zeichen('phone'), a.telefon) : null, a.email ? el('a', { href: 'mailto:' + encodeURIComponent(a.email).replace('%40', '@') }, zeichen('mail'), a.email) : null),
+    el('div', { className: 'reihe' }, el('button', { type: 'button', className: 'knopf leise', onclick: () => verwirf(a) }, 'Löschen'), el('button', { type: 'button', className: 'knopf', onclick: ev => { ev.target.disabled = true; uebernimm(a); } }, 'Als Betrieb übernehmen'))))));
+}
+async function ladeAnfragen() {
+  const lauf = speicher;
+  try { const l = await konto.ladeAnfragen(); if (lauf !== speicher) return; anfragen = l; anfragenFehler = ''; }
+  catch { if (lauf !== speicher) return; anfragenFehler = 'Neue Anfragen lassen sich gerade nicht laden.'; }
+  zeichne();
+}
+async function uebernimm(a) {
+  const id = dateiname(a.betrieb) || dateiname(a.name), da = betriebe.find(b => b.id.toLowerCase() === id.toLowerCase()), an = { ...a, tag: new Date(a.zeit).toLocaleDateString('sv-SE') };
+  const eintragen = t => n.trageAnfrageEin(t, an, heute()); let ziel = da?.id;
+  if (await speichere(async () => {
+    if (da) await speicher.aendern(da.id, eintragen, 'Anfrage'); else ziel = await speicher.anlegen(id.slice(0, -3), eintragen);
+    await konto.loescheAnfrage(a.id); anfragen = anfragen.filter(x => x.id !== a.id);
+  }, { fertig: da ? 'Beim vorhandenen Betrieb eingetragen' : 'Betrieb angelegt' })) location.hash = zuBetrieb(ziel);
+}
+function verwirf(a) {
+  frage(`Anfrage von ${a.betrieb} löschen?`, 'Die Anfrage ist danach endgültig weg.', () => speichere(async () => { await konto.loescheAnfrage(a.id); anfragen = anfragen.filter(x => x.id !== a.id); }, { fertig: 'Anfrage gelöscht' }));
 }
 
 const rund = max => { const r = Math.max(max, 1000) / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 2.5, 5, 10].find(f => f * p >= r) * p * 4; };
@@ -497,14 +525,17 @@ $('anlegen-form').onsubmit = async e => {
   if (await speichere(async () => { id = await speicher.anlegen(name); }, { fertig: 'Betrieb angelegt' })) { filter = ''; $('suche').value = ''; location.hash = zuBetrieb(id); }
 };
 
+function frage(titel, text, tun) {
+  $('loeschen-titel').textContent = titel; $('loeschen-text').textContent = text;
+  $('loeschen-form').onsubmit = e => { e.preventDefault(); $('loeschen').close(); tun(); };
+  $('loeschen').showModal();
+}
 function frageLoeschen(b) {
-  $('loeschen-titel').textContent = `${b.name} löschen?`;
-  $('loeschen-form').onsubmit = async e => {
-    e.preventDefault(); $('loeschen').close(); let text;
+  frage(`${b.name} löschen?`, 'Aufgaben, Verlauf und Einnahmen dieses Betriebs verschwinden mit. Direkt danach kannst du es noch rückgängig machen.', async () => {
+    let text;
     const zurueck = async () => { if (await speichere(() => speicher.wiederherstellen(b.id, text), { fertig: 'Wieder da' })) location.hash = zuBetrieb(b.id); };
     if (await speichere(async () => { text = await speicher.loeschen(b.id); }, { fertig: 'Betrieb gelöscht', zurueck }) && weg().id === b.id) location.replace('#/betriebe');
-  };
-  $('loeschen').showModal();
+  });
 }
 $('behalten').onclick = () => $('loeschen').close();
 $('angebot-abbrechen').onclick = () => $('angebot').close();
@@ -513,7 +544,7 @@ $('fastbill-abbrechen').onclick = () => $('fastbill').close();
 // Anmeldung mit E-Mail und Passwort. Der GitHub-Schlüssel liegt im geschützten Konto und hier nur im Arbeitsspeicher
 const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen
 function leeren() {
-  speicher = null; fb = { ...OHNE }; betriebe = []; filter = monat = ''; $('suche').value = '';
+  speicher = null; fb = { ...OHNE }; betriebe = []; anfragen = []; anfragenFehler = ''; filter = monat = ''; $('suche').value = '';
   for (const id of ['uebersicht', 'liste', 'karte', 'filter', 'angebot-inhalt']) $(id).replaceChildren();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
 }
@@ -531,7 +562,7 @@ async function oeffneCrm(schluessel) {
   speicher = new Speicher(schluessel);
   await laden();
   zeige('crm');
-  ladeFastbill();
+  ladeAnfragen(); ladeFastbill();
 }
 async function einsteigen() {
   const schluessel = (await konto.ladeZugang('github'))?.schluessel;
@@ -578,7 +609,7 @@ $('schluessel-abmelden').onclick = () => abmelden();
 // Änderungen von Claude oder vom anderen Gerät beim Zurückkommen übernehmen, laufende Eingaben nicht stören
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && speicher && !offeneSpeicherungen)
-    laden().then(() => abgleich()).catch(stoerung);
+    laden().then(() => { ladeAnfragen(); return abgleich(); }).catch(stoerung);
 });
 addEventListener('beforeunload', e => { if (offeneSpeicherungen) e.preventDefault(); });
 

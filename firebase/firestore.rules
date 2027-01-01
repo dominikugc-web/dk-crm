@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // Nur Dominiks Konto, nur diese zwei Dokumente. Alles andere ist gesperrt.
+    // Nur Dominiks Konto, nur diese Dokumente. Alles andere ist gesperrt.
     match /zugang/github {
       allow read: if request.auth != null && request.auth.uid == 'dominik-crm';
       allow write: if request.auth != null && request.auth.uid == 'dominik-crm'
@@ -15,6 +15,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['email', 'schluessel'])
         && request.resource.data.email is string && request.resource.data.email.size() < 200
         && request.resource.data.schluessel is string && request.resource.data.schluessel.size() < 300;
+    }
+    // Formular auf der Webseite: einschicken darf jeder, lesen und löschen nur Dominik, ändern niemand.
+    function text(feld, laenge) { return request.resource.data[feld] is string && request.resource.data[feld].size() <= laenge; }
+    match /anfragen/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == 'dominik-crm';
+      allow create: if request.resource.data.keys().hasOnly(['name', 'betrieb', 'telefon', 'email', 'wunsch'])
+        && request.resource.data.keys().hasAll(['name', 'betrieb', 'telefon', 'email', 'wunsch'])
+        && text('name', 100) && text('betrieb', 100) && text('telefon', 40) && text('email', 120) && text('wunsch', 300)
+        && request.resource.data.name != '' && request.resource.data.betrieb != '' && request.resource.data.wunsch != ''
+        && (request.resource.data.telefon != '' || request.resource.data.email != '');
     }
   }
 }

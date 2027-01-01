@@ -1,11 +1,13 @@
 // Betriebe im privaten GitHub-Repo lesen und schreiben. Jede Änderung ist dort ein eigener Stand und lässt sich zurückholen.
-import { neueNotiz } from './notiz.js?v=11';
+import { neueNotiz } from './notiz.js?v=12';
 
 const REPO = 'dominikugc-web/dk-crm-daten', ZWEIG = 'main', ORDNER = 'betriebe';
 const fehler = (code, text) => Object.assign(new Error(text), { code });
 
 const ausB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
 const inB64 = t => btoa(Array.from(new TextEncoder().encode(t), b => String.fromCharCode(b)).join(''));
+
+export const dateiname = name => { const s = String(name).replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').normalize('NFC'); return s && s + '.md'; };
 
 export class Speicher {
   #schluessel; #notizen = new Map(); #ziele = { sha: undefined, werte: {} }; #schlange = Promise.resolve();
@@ -106,13 +108,12 @@ export class Speicher {
     });
   }
 
-  anlegen(name) {
-    const sauber = String(name).replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').normalize('NFC');
-    if (!sauber) return Promise.reject(fehler(400, 'Bitte einen Namen eingeben.'));
-    const id = sauber + '.md';
+  anlegen(name, fuelle = t => t) {
+    const id = dateiname(name), sauber = id.slice(0, -3);
+    if (!id) return Promise.reject(fehler(400, 'Bitte einen Namen eingeben.'));
     return this.#nacheinander(async () => {
       if ([...this.#notizen.keys()].some(k => k.toLowerCase() === id.toLowerCase())) throw fehler(400, 'Diesen Betrieb gibt es schon.');
-      await this.#schreibe(id, neueNotiz(sauber), undefined, `${sauber}: angelegt`);
+      await this.#schreibe(id, fuelle(neueNotiz(sauber)), undefined, `${sauber}: angelegt`);
       return id;
     });
   }

@@ -1,7 +1,7 @@
-// Anmeldung mit E-Mail und Passwort (Firebase, Projekt dk-visuals-crm). Im geschützten Bereich liegen nur die Zugänge zu GitHub und FastBill.
+// Anmeldung mit E-Mail und Passwort (Firebase, Projekt dk-visuals-crm). Im geschützten Bereich liegen die Zugänge zu GitHub und FastBill und neue Anfragen von der Webseite.
 // API ist eine öffentliche Projektkennung, kein Geheimnis. Den Schutz machen Passwort und Datenbankregeln.
 const API = 'AIzaSyD4WdZhbV2fqa2zEoK7xXLxBcSz4-OJgSA';
-const DOKUMENT = 'https://firestore.googleapis.com/v1/projects/dk-visuals-crm/databases/(default)/documents/zugang/';
+const DOKUMENTE = 'https://firestore.googleapis.com/v1/projects/dk-visuals-crm/databases/(default)/documents/';
 const MERKER = 'dk-crm-sitzung';
 const fehler = (code, text) => Object.assign(new Error(text), { code });
 
@@ -49,7 +49,7 @@ export const setzePasswort = async (oobCode, newPassword) => (await post('resetP
 const kopf = () => ({ Authorization: `Bearer ${ausweis}` });
 // name: 'github' oder 'fastbill'. Ergebnis ist null, solange nichts hinterlegt ist
 export async function ladeZugang(name) {
-  try { return Object.fromEntries(Object.entries((await ruf(DOKUMENT + name, { headers: kopf() })).fields || {}).map(([k, v]) => [k, v.stringValue])); }
+  try { return Object.fromEntries(Object.entries((await ruf(DOKUMENTE + 'zugang/' + name, { headers: kopf() })).fields || {}).map(([k, v]) => [k, v.stringValue])); }
   catch (e) {
     if (e.status === 404) return null;
     if (e.status === 403) throw fehler('anmeldung', 'Dieses Konto hat keinen Zugriff auf das CRM.');
@@ -58,5 +58,17 @@ export async function ladeZugang(name) {
 }
 export async function merkeZugang(name, werte) {
   await fortsetzen(); // der Ausweis gilt nur eine Stunde
-  await ruf(DOKUMENT + name, { method: 'PATCH', headers: { ...kopf(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(werte).map(([k, v]) => [k, { stringValue: v }])) }) });
+  await ruf(DOKUMENTE + 'zugang/' + name, { method: 'PATCH', headers: { ...kopf(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(werte).map(([k, v]) => [k, { stringValue: v }])) }) });
+}
+
+// Neue Anfragen von der Webseite, die neueste zuerst
+export async function ladeAnfragen() {
+  await fortsetzen();
+  const j = await ruf(DOKUMENTE + 'anfragen?pageSize=300', { headers: kopf() });
+  return (j.documents || []).map(d => ({ ...Object.fromEntries(['name', 'betrieb', 'telefon', 'email', 'wunsch'].map(f => [f, d.fields?.[f]?.stringValue || ''])), id: d.name.split('/').pop(), zeit: d.createTime }))
+    .sort((a, b) => b.zeit.localeCompare(a.zeit));
+}
+export async function loescheAnfrage(id) {
+  await fortsetzen();
+  await ruf(DOKUMENTE + 'anfragen/' + encodeURIComponent(id), { method: 'DELETE', headers: kopf() });
 }

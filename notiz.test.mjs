@@ -97,3 +97,11 @@ test('Adresse wird in Straße, Postleitzahl und Ort zerlegt', () => {
   assert.deepEqual(anschrift('Hauptstr. 1', 'Puderbach'), { strasse: 'Hauptstr. 1', plz: '', ort: 'Puderbach' });
   assert.deepEqual(anschrift(undefined, undefined), { strasse: '', plz: '', ort: '' });
 });
+test('Anfrage von der Webseite: ergänzt, überschreibt nichts, zählt nur einmal', () => {
+  const a = { id: 'x1', name: 'Eva\n## Leads', betrieb: 'B', telefon: '0171 2', email: 'a@example.com', wunsch: 'Neue Webseite', tag: '2027-01-03' };
+  const t = n.trageAnfrageEin(N, a, '2027-01-04'), b = n.lies(t);
+  assert.deepEqual([b.status, b.phase, b.telefon, b.email, b.quelle, b.leads.length], ['kontaktiert', 'Gespräch und Angebot', '02689 1', 'a@example.com', 'Webseite', 0]);
+  assert.deepEqual([b.verlauf.length, b.aufgaben[0].datum, b.aufgaben[0].text], [1, '2027-01-04', 'Zurückrufen: Eva ## Leads']);
+  assert.equal(n.trageAnfrageEin(t, a, '2027-01-05'), t);
+  assert.equal(n.lies(n.trageAnfrageEin(n.setze(N, 'status', 'kunde'), a, '2027-01-04')).status, 'kunde');
+});
