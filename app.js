@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=21';
-import { Speicher, dateiname } from './speicher.js?v=21';
-import * as konto from './konto.js?v=21';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=21';
+import * as n from './notiz.js?v=22';
+import { Speicher, dateiname } from './speicher.js?v=22';
+import * as konto from './konto.js?v=22';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=22';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -51,7 +51,7 @@ function uebernehmen() {
   betriebe = speicher.liste().map(({ id, text }) => {
     const basis = { id, name: id.slice(0, -3).normalize('NFC') };
     try { return { ...basis, ...n.lies(text) }; }
-    catch (e) { return { ...basis, status: 'gefunden', befund: [], verbessern: [], automatisieren: [], verlauf: [], aufgaben: [], einnahmen: [], leads: [], leistungen: {}, fehler: e.message }; }
+    catch (e) { return { ...basis, status: 'gefunden', befund: [], verbessern: [], automatisieren: [], verlauf: [], einnahmen: [], leads: [], leistungen: {}, fehler: e.message }; }
   });
   if (!monat) { // läuft der Monat ohne Ziel, aber das nächste Ziel steht schon: dort beginnen
     const jetzt = heute().slice(0, 7), ziele = Object.keys(speicher.ziele()).sort();
@@ -130,14 +130,13 @@ function uebersicht() {
   const in_ = s => betriebe.filter(b => b.status === s);
   const fest = betriebe.filter(b => n.betreutIm(b, jetzt)), angebote = in_('angebot'), ohneBetrag = angebote.filter(b => !Number(b.angebotswert)).length;
   const leads = betriebe.flatMap(b => b.leads).filter(l => l.monat === monat).reduce((x, l) => x + l.anzahl, 0);
-  const auf = offeneAufgaben(), faellig = auf.filter(a => a.datum && a.datum <= heute()), spaet = faellig.filter(a => a.datum < heute()).length;
   const kurz = new Date(monat + '-15').toLocaleDateString('de-DE', { month: 'long' }), std = new Date().getHours();
   const diff = e.summe - vor, frei = in_('gefunden').length;
 
   tausche($('uebersicht'), 'uebersicht',
     el('header', { className: 'gruss' },
       el('div', {}, el('h1', {}, `${std < 11 && std > 3 ? 'Guten Morgen' : std < 18 && std > 3 ? 'Guten Tag' : 'Guten Abend'}, Dominik`),
-        el('p', {}, `${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. ${anfragen.length ? mehrzahl(anfragen.length, 'neue Anfrage', 'neue Anfragen') + '. ' : ''}${faellig.length ? mehrzahl(faellig.length, 'Aufgabe ist', 'Aufgaben sind') + ' fällig.' : 'Heute ist nichts fällig.'}`)),
+        el('p', {}, `${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. ${anfragen.length ? mehrzahl(anfragen.length, 'neue Anfrage', 'neue Anfragen') + '. ' : ''}`)),
       el('button', { type: 'button', className: 'knopf mit-bild nur-pc', onclick: anlegen }, zeichen('plus'), 'Betrieb anlegen')),
     neueAnfragen(), meldeHinweis(),
     el('div', { className: 'kacheln' },
@@ -146,10 +145,8 @@ function uebersicht() {
       kachel('repeat', 'Feste Betreuung', euro(fest.reduce((x, b) => x + n.betreutIm(b, jetzt), 0)), fest.length ? `im Monat von ${mehrzahl(fest.length, 'Kunde', 'Kunden')}` : 'noch kein Kunde in Betreuung'),
       kachel('file-text', 'Offene Angebote', euro(angebote.reduce((x, b) => x + (Number(b.angebotswert) || 0), 0)), angebote.length ? mehrzahl(angebote.length, 'Angebot', 'Angebote') + (ohneBetrag ? `, ${ohneBetrag} ohne Betrag` : '') : 'keins offen', { ziel: zurStufe('angebot') }),
       kachel('megaphone', `Leads im ${kurz}`, String(leads), leads ? `${euro(e.leads)} für dich` : 'noch keine eingetragen'),
-      kachel('calendar-check', 'Fällige Aufgaben', String(faellig.length), spaet ? el('span', { className: 'minus' }, `${spaet} überfällig`) : faellig.length ? 'alle für heute' : 'heute nichts offen'),
       kachel('user-round-search', 'Noch zu kontaktieren', String(frei), frei ? 'Betriebe ansehen' : 'alle kontaktiert', { ziel: zurStufe('gefunden') })),
     felderKarte('gross', 't-kurve', ...kurve(jahr, e, ziel)),
-    felderKarte('schmal todo', 't-todo', kopfzeile('t-todo', 'Zu tun'), el('div', { className: 'rolle' }, ...aufgabenHeute(auf)), neueAufgabe()),
     felderKarte('haelfte', 't-beste', kopfzeile('t-beste', 'Beste Betriebe', el('a', zurStufe('gefunden'), 'Alle ansehen')), ...besteBetriebe()),
     felderKarte('haelfte', 't-ring', kopfzeile('t-ring', 'Kunden und Stufen'), ...ring()));
 }
@@ -262,41 +259,9 @@ function ring() {
   ].filter(Boolean);
 }
 
-const offeneAufgaben = () => betriebe.filter(b => b.status !== 'verloren').flatMap(b => b.aufgaben.filter(a => !a.fertig).map(a => ({ ...a, b })))
-  .sort((x, y) => (x.datum || '9').localeCompare(y.datum || '9') || (y.b.potenzial || 0) - (x.b.potenzial || 0) || x.b.name.localeCompare(y.b.name, 'de'));
-function neueAufgabe() {
-  return el('form', { className: 'form schnell', onsubmit: ev => { ev.preventDefault(); const f = ev.target; sichern(f.betrieb.value, t => n.neueAufgabe(t, f.text.value, f.datum.value), 'Aufgaben', { form: f, fertig: 'Aufgabe angelegt' }); } },
-    el('input', { name: 'text', required: true, maxLength: 200, autocomplete: 'off', placeholder: 'Neue Aufgabe', 'aria-label': 'Neue Aufgabe', 'data-k': 'schnell-text' }),
-    el('select', { name: 'betrieb', required: true, 'aria-label': 'Betrieb', 'data-k': 'schnell-betrieb' }, el('option', { value: '' }, 'Betrieb'), ...[...betriebe].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(b => el('option', { value: b.id }, b.name))),
-    el('input', { name: 'datum', type: 'date', defaultValue: heute(), 'aria-label': 'Fällig am', 'data-k': 'schnell-datum' }),
-    el('button', { className: 'knopf mit-bild', 'aria-label': 'Aufgabe anlegen', title: 'Aufgabe anlegen' }, zeichen('plus')));
-}
-function aufgabenHeute(alle) {
-  const h = heute(), woche = inTagen(7);
-  const zeile = a => el('li', { className: 'aufgabe' }, haken(a.b, 'Aufgaben', a, `${a.text}, ${a.b.name}`),
-    el('a', { href: zuBetrieb(a.b.id) }, el('strong', {}, a.text), el('small', {}, a.b.name)),
-    a.datum && a.datum !== h ? el('time', { className: a.datum < h ? 'spaet' : '' }, datum(a.datum)) : null);
-  const block = (titel, l) => l.length ? [el('h3', {}, titel), el('ul', { className: 'aufgaben' }, ...l.map(zeile))] : [];
-  const faellig = alle.filter(a => a.datum && a.datum <= h), bald = alle.filter(a => a.datum > h && a.datum <= woche), rest = alle.filter(a => !a.datum || a.datum > woche);
-  return [
-    faellig.length ? null : el('p', { className: 'nichts' }, 'Heute ist nichts fällig.'),
-    ...block('Überfällig', faellig.filter(a => a.datum < h)), ...block('Heute', faellig.filter(a => a.datum === h)), ...block('Nächste 7 Tage', bald),
-    rest.length ? el('details', { 'data-k': 'rest' }, el('summary', {}, `Später oder ohne Datum (${rest.length})`), el('ul', { className: 'aufgaben' }, ...rest.map(zeile))) : null,
-  ].filter(Boolean);
-}
-function haken(b, titel, a, name) {
-  const ohne = a.zeile.replace(/^- \[[ x]\]/, '');
-  return el('input', { type: 'checkbox', checked: a.fertig, 'aria-label': name || a.text, 'data-k': b.id + titel + ohne, onchange: ev => {
-    const an = ev.target.checked; ev.target.disabled = true;
-    sichern(b.id, t => n.hake(t, titel, a.zeile, an), titel, { fertig: an ? 'Erledigt' : 'Wieder offen',
-      zurueck: () => sichern(b.id, t => n.hake(t, titel, (an ? '- [x]' : '- [ ]') + ohne, !an), titel) });
-  } });
-}
-
 /* ---------- Betriebe ---------- */
 function liste(offen) {
   const q = $('suche').value.trim().toLowerCase();
-  const naechste = b => b.aufgaben.filter(a => !a.fertig && a.datum).map(a => a.datum).sort()[0] || '';
   const s = betriebe
     .filter(b => (!filter || b.status === filter) && (!q || [b.name, b.ort, b.branche, b.ansprechperson].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (b.potenzial || 0) - (a.potenzial || 0) || a.name.localeCompare(b.name, 'de'));
@@ -304,11 +269,11 @@ function liste(offen) {
     el('button', { type: 'button', 'data-k': 'f' + k, 'aria-pressed': String(filter === k), onclick: () => { filter = k; if (weg().id && innerWidth <= 900) location.hash = '#/betriebe'; else zeichne(); } },
       t, el('b', {}, String(k ? betriebe.filter(b => b.status === k).length : betriebe.length)))));
   tausche($('liste'), 'liste', s.length ? s.map(b => {
-    const d = naechste(b), p = Number(b.potenzial || 0);
+    const p = Number(b.potenzial || 0);
     return el('li', {}, el('a', { href: zuBetrieb(b.id), 'data-k': b.id, 'aria-current': String(b === offen) },
       el('strong', {}, b.name), punkteVon(p),
       el('small', {}, [b.branche, b.ort].filter(Boolean).join(', ')),
-      el('small', { className: d && d <= heute() && b.status !== 'verloren' ? 'spaet' : '' }, d && b.status !== 'verloren' ? datum(d) : n.STATUS[b.status])));
+      el('small', {}, n.STATUS[b.status])));
   }) : [el('li', { className: 'nichts' }, q ? 'Kein Betrieb passt zur Suche.' : filter ? `Noch kein Betrieb in der Stufe „${n.STATUS[filter]}“.` : 'Noch kein Betrieb. Lege oben den ersten an.')]);
 }
 
@@ -616,7 +581,7 @@ function frage(titel, text, tun) {
   $('loeschen').showModal();
 }
 function frageLoeschen(b) {
-  frage(`${b.name} löschen?`, 'Aufgaben, Verlauf und Einnahmen dieses Betriebs verschwinden mit. Direkt danach kannst du es noch rückgängig machen.', async () => {
+  frage(`${b.name} löschen?`, 'Verlauf und Einnahmen dieses Betriebs verschwinden mit. Direkt danach kannst du es noch rückgängig machen.', async () => {
     let text;
     const zurueck = async () => { if (await speichere(() => speicher.wiederherstellen(b.id, text), { fertig: 'Wieder da' })) location.hash = zuBetrieb(b.id); };
     if (await speichere(async () => { text = await speicher.loeschen(b.id); }, { fertig: 'Betrieb gelöscht', zurueck }) && weg().id === b.id) location.replace('#/betriebe');

@@ -35,7 +35,7 @@ test('Kontaktwege: neue Felder in alten Notizen, Nummer für WhatsApp', () => {
 test('Ungültige Werte werden abgelehnt', () => {
   for (const [f, w] of [['status', 'x'], ['status', 'toString'], ['potenzial', '9'], ['betreuung_ab', '2027-02-30'], ['betreuung', '-5'], ['tags', 'x']])
     assert.throws(() => n.setze(N, f, w));
-  assert.throws(() => n.neueAufgabe(N, ' ', '')); assert.throws(() => n.neueEinnahme(N, '0', '2027-01-01', ''));
+  assert.throws(() => n.neueEinnahme(N, '0', '2027-01-01', ''));
   assert.throws(() => n.setzeLeads(N, '2027-13', '1', 5)); assert.throws(() => n.setzeLeads(N, '2027-01', '1.5', 5));
 });
 test('Frühere Stufen werden zugeordnet', () => {
@@ -46,15 +46,6 @@ test('Verlauf landet im richtigen Abschnitt, in Reihenfolge', () => {
   const t = n.protokolliere(n.protokolliere(N, 'eins', '2027-01-01'), 'zwei', '2027-01-02');
   assert.deepEqual(n.lies(t).verlauf, ['- 2027-01-01: eins', '- 2027-01-02: zwei']);
   assert.ok(t.endsWith('\n\n## Ende\n- z\n'));
-});
-test('Aufgaben anlegen, abhaken, entfernen', () => {
-  let t = n.neueAufgabe(n.neueAufgabe(N, 'Anrufen', '2027-01-04'), 'Ohne Datum');
-  const [a, b] = n.lies(t).aufgaben;
-  assert.deepEqual([a.datum, a.text, a.fertig, b.datum], ['2027-01-04', 'Anrufen', false, '']);
-  t = n.hake(t, 'Aufgaben', a.zeile, true);
-  assert.equal(n.lies(t).aufgaben[0].fertig, true);
-  assert.throws(() => n.hake(t, 'Aufgaben', a.zeile, true)); // woanders geändert
-  assert.equal(n.lies(n.ersetze(t, 'Aufgaben', b.zeile)).aufgaben.length, 1);
 });
 test('Alte Notizen mit Phase und Checkliste bleiben lesbar und unverändert', () => {
   const alt = N.replace('status: gefunden', 'status: gefunden\nphase: "Webseite nachbauen"') + '\n## Checkliste\n### Plan festlegen\n- [x] A\n';
@@ -97,7 +88,7 @@ test('Anfrage von der Webseite: ergänzt, überschreibt nichts, zählt nur einma
   const a = { id: 'x1', name: 'Eva\n## Leads', betrieb: 'B', telefon: '0171 2', email: 'a@example.com', wunsch: 'Neue Webseite', tag: '2027-01-03' };
   const t = n.trageAnfrageEin(N, a, '2027-01-04'), b = n.lies(t);
   assert.deepEqual([b.status, b.telefon, b.email, b.quelle, b.leads.length], ['kontaktiert', '02689 1', 'a@example.com', 'Webseite', 0]);
-  assert.deepEqual([b.verlauf.length, b.aufgaben[0].datum, b.aufgaben[0].text], [1, '2027-01-04', 'Zurückrufen: Eva ## Leads']);
+  assert.deepEqual([b.verlauf.length, b.verlauf[0]], [1, '- 2027-01-03: Anfrage über die Webseite: Neue Webseite. Eva ## Leads, 0171 2, a@example.com (Nr. x1)']);
   assert.equal(n.trageAnfrageEin(t, a, '2027-01-05'), t);
   assert.equal(n.lies(n.trageAnfrageEin(n.setze(N, 'status', 'kunde'), a, '2027-01-04')).status, 'kunde');
 });

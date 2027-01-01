@@ -60,7 +60,6 @@ export function lies(text) {
   return {
     ...felder,
     befund: zeilen('Befund'), verbessern: zeilen('Was wir verbessern'), automatisieren: zeilen('Was wir automatisieren'), verlauf: zeilen('Kontaktverlauf'),
-    aufgaben: finde('Aufgaben', /^- \[([ x])\] (?:(\d{4}-\d{2}-\d{2}) )?(.+)$/, m => ({ fertig: m[1] === 'x', datum: m[2] || '', text: m[3] })),
     einnahmen: finde('Einnahmen', /^- (\d{4}-\d{2}-\d{2}): (\d+(?:\.\d{1,2})?) €(?: (.*))?$/, m => ({ datum: m[1], betrag: Number(m[2]), text: m[3] || '' })),
     leistungen: Object.fromEntries(finde('Leistungen', /^- (.+): (angeboten|hat|nein) (\d{4}-\d{2}-\d{2})$/, m => ({ name: m[1], stand: m[2], datum: m[3] })).map(l => [l.name, l])),
     leads: finde('Leads', /^- (\d{4}-\d{2}): (\d+) x (\d+(?:\.\d{1,2})?) €$/, m => ({ monat: m[1], anzahl: Number(m[2]), preis: Number(m[3]) })),
@@ -112,12 +111,7 @@ export function ersetze(text, titel, alt, neu) {
 const pflicht = (s, meldung) => { s = glatt(s); if (!s) throw fehler(400, meldung); return s; };
 
 export const protokolliere = (text, eintrag, datum) => anhaengen(text, 'Kontaktverlauf', `- ${datum}: ${pflicht(eintrag, 'Der Eintrag ist leer.')}`);
-export function neueAufgabe(text, aufgabe, datum) {
-  if (datum && !istDatum(datum)) throw fehler(400, 'Bitte ein gültiges Datum wählen.');
-  return anhaengen(text, 'Aufgaben', `- [ ] ${datum ? datum + ' ' : ''}${pflicht(aufgabe, 'Die Aufgabe ist leer.')}`);
-}
 export const neuerStrich = (text, titel, punkt) => anhaengen(text, titel, `- ${pflicht(punkt, 'Der Punkt ist leer.')}`);
-export const hake = (text, titel, zeile, fertig) => ersetze(text, titel, zeile, zeile.replace(/^- \[[ x]\]/, fertig ? '- [x]' : '- [ ]'));
 export function neueEinnahme(text, betrag, datum, wofuer) {
   if (!istZahl(String(betrag)) || !Number(betrag)) throw fehler(400, 'Bitte einen Betrag über 0 eingeben.');
   if (!istDatum(datum)) throw fehler(400, 'Bitte ein gültiges Datum wählen.');
@@ -162,7 +156,7 @@ export function trageAnfrageEin(text, a, heute) {
   const b = lies(text);
   for (const [feld, neu] of [['ansprechperson', a.name], ['telefon', a.telefon], ['email', a.email], ['quelle', 'Webseite']]) if (neu && !b[feld]) text = setze(text, feld, neu);
   if (['gefunden', 'verloren'].includes(b.status)) text = setzeStatus(text, 'kontaktiert', heute);
-  return neueAufgabe(protokolliere(text, eintrag, a.tag), `${a.telefon ? 'Zurückrufen' : 'Antworten'}: ${a.name}`, heute);
+  return protokolliere(text, eintrag, a.tag);
 }
 
 export const betreutIm = (b, monat) => Number(b.betreuung) && b.betreuung_ab && b.betreuung_ab.slice(0, 7) <= monat && (!b.betreuung_bis || b.betreuung_bis.slice(0, 7) >= monat) ? Number(b.betreuung) : 0;
@@ -196,4 +190,4 @@ export function rechne({ einmalig, monatlich, werbung, auftrag, anteil, mehr }) 
 }
 
 export const neueNotiz = name => `---\ntags: [crm, dk-visuals]\n${FELDER.map(f =>
-  f === 'status' ? 'status: gefunden' : f + ':').join('\n')}\n---\n\n# ${name}\n\n## Aufgaben\n\n## Befund (was fehlt oder veraltet ist)\n\n## Was wir verbessern\n\n## Was wir automatisieren\n${ZIELE.map(z => '- ' + z).join('\n')}\n\n## Kontaktverlauf\n`;
+  f === 'status' ? 'status: gefunden' : f + ':').join('\n')}\n---\n\n# ${name}\n\n## Befund (was fehlt oder veraltet ist)\n\n## Was wir verbessern\n\n## Was wir automatisieren\n${ZIELE.map(z => '- ' + z).join('\n')}\n\n## Kontaktverlauf\n`;
