@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=26';
-import { Speicher, dateiname } from './speicher.js?v=26';
-import * as konto from './konto.js?v=26';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=26';
+import * as n from './notiz.js?v=27';
+import { Speicher, dateiname } from './speicher.js?v=27';
+import * as konto from './konto.js?v=27';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=27';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -419,7 +419,8 @@ function leistungen(b) {
       sichern(b.id, t => neu === 'hat' ? n.merkeLeistungen(t, [l.name], neu, heute()) : n.setzeLeistung(t, l.name, neu, heute()), l.name);
     } }, ...Object.entries(n.ANGEBOTEN).map(([k, t]) => el('option', { value: k, selected: k === stand }, t)));
     wahl.defaultValue = stand;
-    return el('li', { className: 'l-' + (stand || 'offen') }, el('div', {}, zeichen(l.icon), el('strong', {}, l.name)), el('small', {}, l.nutzen), wahl, tag ? el('small', {}, `seit ${datum(tag)}`) : null);
+    return el('li', { className: 'l-' + (stand || 'offen') }, el('div', {}, zeichen(l.icon), el('strong', {}, l.name)), el('small', {}, l.nutzen),
+      el('div', { className: 'wohin' }, ...n.wohin(b, l.name, konto.email()).map(([text, href]) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${text}, ${l.name}` }, text, zeichen('chevron-right')))), wahl, tag ? el('small', {}, `seit ${datum(tag)}`) : null);
   };
   return el('section', { className: 'feldkarte angebotskarte' },
     el('div', { className: 'kartenkopf' }, el('h3', {}, 'Was du anbieten kannst'), el('small', {}, `${zahl('hat')} hat er, ${zahl('arbeit') ? zahl('arbeit') + ' in Arbeit, ' : ''}${zahl('angeboten')} angeboten, ${zahl('')} offen`)),

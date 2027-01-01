@@ -143,3 +143,10 @@ test('Webseite und Google-Profil werden zusammen angeboten, bis der Betrieb eins
   assert.equal(n.zusammenMit(b(), 'Werbevideos'), '');
   assert.equal(n.naechsteLeistung(b(['Neue Webseite', 'angeboten'])).name, 'Google-Profil');
 });
+test('Jede Leistung führt irgendwohin, der Betrieb zuerst', () => {
+  const leer = { name: 'A & B', ort: 'Ort', verlauf: [] }, b = { ...leer, adresse: 'Weg 1', webseite: 'http://a.de', verlauf: ['- 2027-01-01: Entwurf online gestellt: https://x.de/alt/', '- 2027-01-02: Entwurf online gestellt: https://x.de/neu/'] };
+  for (const x of [leer, b]) for (const l of n.LEISTUNGEN) { const z = n.wohin(x, l.name, 'a@b.de'); assert.ok(z.length, l.name); for (const [, u] of z) assert.match(new URL(u).protocol, /^https?:$/); }
+  assert.deepEqual(n.wohin(b, 'Neue Webseite'), [['Entwurf ansehen', 'https://x.de/neu/'], ['Jetzige Webseite', 'http://a.de']]);
+  assert.equal(new URL(n.wohin(b, 'Google-Profil')[0][1]).searchParams.get('query'), 'A & B, Weg 1');
+  assert.equal(n.wohin({ ...leer, webseite: 'javascript:1' }, 'Neue Webseite')[0][0], 'Bei Google suchen');
+});

@@ -148,6 +148,22 @@ export function zusammenMit(b, name) {
   const x = LEISTUNGEN.find(l => l.name === name)?.mit || LEISTUNGEN.find(l => l.mit === name)?.name;
   return x && ![name, x].some(l => ['hat', 'nein'].includes(b.leistungen[l]?.stand)) ? x : '';
 }
+// Wohin Dominik für eine Leistung muss. Was zum Betrieb gehört, öffnet direkt dessen Seite, sonst das Werkzeug
+export function wohin(b, name, konto = '') {
+  const u = encodeURIComponent, url = s => /^https?:\/\//i.test(s || '') ? s : '', als = '?authuser=' + u(konto);
+  const entwurf = url(b.verlauf.map(z => /Entwurf online gestellt: (\S+)/.exec(z)?.[1]).filter(Boolean).at(-1)), web = url(b.webseite), suche = u([b.name, b.adresse || b.ort].filter(Boolean).join(', '));
+  const werbung = ['Werbeanzeigenmanager', 'https://adsmanager.facebook.com/adsmanager/manage/campaigns'];
+  return ({
+    'Neue Webseite': [entwurf && ['Entwurf ansehen', entwurf], web && ['Jetzige Webseite', web], !entwurf && !web && ['Bei Google suchen', 'https://www.google.com/search?q=' + suche]],
+    'Google-Profil': [['Profil ansehen', 'https://www.google.com/maps/search/?api=1&query=' + suche], ['Profile verwalten', 'https://business.google.com/locations' + als]],
+    'Betreuung': [['Webseite prüfen', 'https://pagespeed.web.dev/' + (web || entwurf ? 'analysis?url=' + u(web || entwurf) : '')]],
+    'Werbevideos': [['Beispiele aus der Branche', 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DE&search_type=keyword_unordered&q=' + u((b.branche || 'Handwerk').split(/[,/(&]/)[0].trim())]],
+    'Planbare Anfragen': [werbung],
+    'Betreuung mit Anzeigen': [werbung, ['Meta Business Suite', 'https://business.facebook.com/latest/home']],
+    'Online-Terminbuchung': [['Calendly', 'https://calendly.com/app/scheduling/meeting_types']],
+    'Automatische Anfragen': [['Google Apps Script', 'https://script.google.com/home' + als]],
+  }[name] || []).filter(Boolean);
+}
 export const naechsteLeistung = b => LEISTUNGEN.find(l => ['', 'arbeit'].includes(b.leistungen[l.name]?.stand || '') && (!l.nach || b.leistungen[l.nach]?.stand === 'hat'));
 
 // Überblick je Betrieb: alle Leistungen und eigenen Punkte als Karten mit Stand und Verbindungen
