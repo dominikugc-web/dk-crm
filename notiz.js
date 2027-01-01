@@ -2,7 +2,7 @@
 export const STATUS = { gefunden: 'Gefunden', kontaktiert: 'Kontaktiert', angebot: 'Angebot', kunde: 'Kunde', verloren: 'Verloren' };
 const FRUEHER = { angefragt: 'kontaktiert', 'gespräch': 'kontaktiert', onboarding: 'kunde' };
 const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreuung', 'lead_preis'];
-export const FELDER = ['status', 'phase', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'email', 'webseite',
+export const FELDER = ['status', 'phase', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'mobil', 'whatsapp', 'email', 'webseite', 'instagram', 'facebook', 'weitere_kontakte',
   'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht', 'rechner'];
 // Der Weg eines Betriebs. Jede Phase hat ihre eigene Checkliste und gehört zu einer oder zwei Stufen
 export const PHASEN = [
@@ -67,6 +67,9 @@ export function lies(text) {
     leads: finde('Leads', /^- (\d{4}-\d{2}): (\d+) x (\d+(?:\.\d{1,2})?) €$/, m => ({ monat: m[1], anzahl: Number(m[2]), preis: Number(m[3]) })),
   };
 }
+
+// 0171 23, +49 171 23 und 0049 (0)171 23 werden zu 4917123, so verlangt es der WhatsApp-Link
+export const international = nr => nr.replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/^(\+|00)/, '#').replace(/^0/, '49').replace('#', '');
 
 export function setze(text, feld, neu) {
   if (!FELDER.includes(feld)) throw fehler(400, 'Unbekanntes Feld.');

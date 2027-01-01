@@ -1,9 +1,9 @@
-import * as n from './notiz.js?v=17';
-import { Speicher, dateiname } from './speicher.js?v=17';
-import * as konto from './konto.js?v=17';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=17';
+import * as n from './notiz.js?v=18';
+import { Speicher, dateiname } from './speicher.js?v=18';
+import * as konto from './konto.js?v=18';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=18';
 
-const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
+const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
 let betriebe = [], filter = '', monat = '', zielAn, speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
 const OHNE = { zugang: null, stand: null, leistungen: null, fehler: '', zeit: 0, bereit: false };
@@ -529,7 +529,7 @@ async function schreibeAngebot(b) {
 function karte(b) {
   const id = weg().id;
   if (!b) return tausche($('karte'), '', el('p', { className: 'nichts' }, id && betriebe.length ? 'Diesen Betrieb gibt es nicht mehr.' : 'Wähle links einen Betrieb aus.'));
-  const web = /^https?:\/\//i.test(b.webseite || '') ? b.webseite : '', extern = { target: '_blank', rel: 'noopener noreferrer' };
+  const link = s => /^https?:\/\//i.test(s || '') ? s : '', web = link(b.webseite), extern = { target: '_blank', rel: 'noopener noreferrer' };
   const kontakt = (icon, text, href, mehr = {}) => el('a', { href, ...mehr }, zeichen(icon), el('span', {}, text));
   const setzen = (name, wert) => sichern(b.id, t => n.setze(t, name, wert), name);
   // Beim Tippen eines Jahres entstehen kurz Daten wie 0002, die nicht speichern
@@ -564,10 +564,15 @@ function karte(b) {
     b.fehler ? el('p', { className: 'spaet' }, b.fehler) : null,
     el('div', { className: 'kontakt' },
       b.telefon && kontakt('phone', b.telefon, 'tel:' + b.telefon.replace(/[^\d+]/g, '')),
+      b.mobil && kontakt('smartphone', b.mobil, 'tel:' + b.mobil.replace(/[^\d+]/g, '')),
+      b.whatsapp && kontakt('message-circle', 'WhatsApp', 'https://wa.me/' + n.international(b.whatsapp), extern),
       b.email && kontakt('mail', b.email, 'mailto:' + b.email),
       web && kontakt('globe', web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
+      link(b.instagram) && kontakt('instagram', 'Instagram', b.instagram, extern),
+      link(b.facebook) && kontakt('facebook', 'Facebook', b.facebook, extern),
       b.adresse && kontakt('map-pin', b.adresse, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.name + ', ' + b.adresse), extern),
-      b.fehler ? null : kontakt('calculator', 'Rechner fürs Gespräch', zuRechner(b.id))),
+      b.fehler ? null : kontakt('calculator', 'Rechner fürs Gespräch', zuRechner(b.id)),
+      b.weitere_kontakte && el('p', {}, b.weitere_kontakte)),
     el('div', { className: 'lage' },
       wahl('status', 'Stufe', Object.entries(n.STATUS), b.status, k => sichern(b.id, t => n.setzeStatus(t, k, heute()), 'status')),
       wahl('potenzial', 'Potenzial', ['1', '2', '3', '4', '5'].map(i => [i, i]), b.potenzial, k => setzen('potenzial', k))),

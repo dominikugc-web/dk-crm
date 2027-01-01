@@ -27,6 +27,11 @@ test('Rechner: Werte speichern und rechnen', () => {
   const wenig = n.rechne({ ...w, mehr: .4 }), leer = n.rechne(n.RECHNER);
   assert.deepEqual([wenig.monat, wenig.jahr1, wenig.jahr2, leer.noetig, leer.jahr1], [0, -3000, 0, 0, 0]);
 });
+test('Kontaktwege: neue Felder in alten Notizen, Nummer für WhatsApp', () => {
+  assert.equal(n.lies(n.setze(N, 'mobil', '0171 23')).mobil, '0171 23');
+  for (const s of ['0171 23', '+49 171 23', '0049 (0)171 23', '+49 (0) 171/23']) assert.equal(n.international(s), '4917123');
+  assert.equal(n.international('+43 660 1'), '436601');
+});
 test('Ungültige Werte werden abgelehnt', () => {
   for (const [f, w] of [['status', 'x'], ['status', 'toString'], ['potenzial', '9'], ['betreuung_ab', '2027-02-30'], ['betreuung', '-5'], ['tags', 'x']])
     assert.throws(() => n.setze(N, f, w));

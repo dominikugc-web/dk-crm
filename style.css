@@ -159,7 +159,7 @@ a.kachel:hover { border-color: #4a5bc4; }
 .zurueck { display: none; }
 .kontakt { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
 .kontakt a { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 14px 6px 11px; border: 1px solid var(--linie); border-radius: 9px; color: var(--tinte); text-decoration: none; min-width: 0; }
-.kontakt a:hover { border-color: var(--akzent); } .kontakt svg { color: var(--akzent); } .kontakt span { overflow-wrap: anywhere; line-height: 1.3; }
+.kontakt p { flex: 1 1 100%; margin: 0; color: var(--leise); font-size: 14px; overflow-wrap: anywhere; } .kontakt a:hover { border-color: var(--akzent); } .kontakt svg { color: var(--akzent); } .kontakt span { overflow-wrap: anywhere; line-height: 1.3; }
 .lage { display: flex; flex-wrap: wrap; gap: 16px 32px; margin-bottom: 32px; }
 .wahl { border: 0; margin: 0; padding: 0; min-width: 0; } .wahl legend { padding: 0; margin-bottom: 4px; font-size: 14px; color: var(--leise); }
 .wahl > div { background: var(--feld); display: flex; border: 1px solid var(--rand); border-radius: 9px; overflow: hidden; }
