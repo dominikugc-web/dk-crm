@@ -56,31 +56,10 @@ test('Aufgaben anlegen, abhaken, entfernen', () => {
   assert.throws(() => n.hake(t, 'Aufgaben', a.zeile, true)); // woanders geändert
   assert.equal(n.lies(n.ersetze(t, 'Aufgaben', b.zeile)).aufgaben.length, 1);
 });
-test('Checkliste: Vorlage gilt, bis etwas geändert wird', () => {
-  const alle = n.PHASEN.flatMap(p => p.punkte), b = n.lies(N);
-  assert.deepEqual(b.phasen.flatMap(p => p.punkte.map(x => x.text)), alle);
-  assert.equal(b.phase, 'Plan festlegen');
-  let t = n.hake(N, 'Checkliste', b.phasen[0].punkte[0].zeile, true);
-  t = n.neuerPunkt(t, 'Extra', 'Webseite nachbauen');
-  const c = n.lies(t).phasen;
-  assert.equal(t.match(/## Checkliste/g).length, 1);
-  assert.equal(c[0].punkte[0].fertig, true);
-  assert.equal(c[1].punkte.at(-1).text, 'Extra');
-  assert.equal(c.flatMap(p => p.punkte).length, alle.length + 1);
-  for (const p of n.lies(t).phasen[0].punkte) t = n.ersetze(t, 'Checkliste', p.zeile);
-  assert.equal(n.lies(t).phasen[0].punkte.length, 0); // Entferntes kommt nicht zurück
-});
-test('Phase und Stufe gehen zusammen', () => {
-  const p = (t, name) => n.lies(n.setzePhase(t, name)), s = (t, st) => n.lies(n.setzeStatus(t, st, '2027-01-01'));
-  assert.equal(p(N, 'Webseite nachbauen').status, 'gefunden');
-  assert.equal(p(N, 'Gespräch und Angebot').status, 'kontaktiert');
-  const kunde = n.setzeStatus(N, 'kunde', '2027-01-01');
-  assert.equal(n.lies(kunde).phase, 'Start und Unterlagen');
-  assert.equal(p(kunde, 'Webseite nachbauen').status, 'kunde'); // nie herunterstufen
-  assert.equal(s(kunde, 'gefunden').phase, 'Plan festlegen');
-  assert.equal(s(n.setzePhase(kunde, 'Planbare Anfragen'), 'verloren').phase, 'Planbare Anfragen');
-  assert.equal(s(n.setzePhase(N, 'Gespräch und Angebot'), 'angebot').phase, 'Gespräch und Angebot');
-  assert.throws(() => n.setzePhase(N, 'x'));
+test('Alte Notizen mit Phase und Checkliste bleiben lesbar und unverändert', () => {
+  const alt = N.replace('status: gefunden', 'status: gefunden\nphase: "Webseite nachbauen"') + '\n## Checkliste\n### Plan festlegen\n- [x] A\n';
+  assert.equal(n.lies(alt).status, 'gefunden');
+  assert.equal(n.setzeStatus(alt, 'kunde', '2027-01-01'), alt.replace('status: gefunden', 'status: kunde'));
 });
 test('Einnahmen im Monat: Umsetzung, Betreuung und Leads', () => {
   let t = n.neueEinnahme(N, '1900.50', '2027-01-15', 'Webseite');
@@ -117,7 +96,7 @@ test('Adresse wird in Straße, Postleitzahl und Ort zerlegt', () => {
 test('Anfrage von der Webseite: ergänzt, überschreibt nichts, zählt nur einmal', () => {
   const a = { id: 'x1', name: 'Eva\n## Leads', betrieb: 'B', telefon: '0171 2', email: 'a@example.com', wunsch: 'Neue Webseite', tag: '2027-01-03' };
   const t = n.trageAnfrageEin(N, a, '2027-01-04'), b = n.lies(t);
-  assert.deepEqual([b.status, b.phase, b.telefon, b.email, b.quelle, b.leads.length], ['kontaktiert', 'Gespräch und Angebot', '02689 1', 'a@example.com', 'Webseite', 0]);
+  assert.deepEqual([b.status, b.telefon, b.email, b.quelle, b.leads.length], ['kontaktiert', '02689 1', 'a@example.com', 'Webseite', 0]);
   assert.deepEqual([b.verlauf.length, b.aufgaben[0].datum, b.aufgaben[0].text], [1, '2027-01-04', 'Zurückrufen: Eva ## Leads']);
   assert.equal(n.trageAnfrageEin(t, a, '2027-01-05'), t);
   assert.equal(n.lies(n.trageAnfrageEin(n.setze(N, 'status', 'kunde'), a, '2027-01-04')).status, 'kunde');

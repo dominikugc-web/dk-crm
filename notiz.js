@@ -2,19 +2,8 @@
 export const STATUS = { gefunden: 'Gefunden', kontaktiert: 'Kontaktiert', angebot: 'Angebot', kunde: 'Kunde', verloren: 'Verloren' };
 const FRUEHER = { angefragt: 'kontaktiert', 'gespräch': 'kontaktiert', onboarding: 'kunde' };
 const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreuung', 'lead_preis'];
-export const FELDER = ['status', 'phase', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'mobil', 'whatsapp', 'email', 'webseite', 'instagram', 'facebook', 'weitere_kontakte',
+export const FELDER = ['status', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'mobil', 'whatsapp', 'email', 'webseite', 'instagram', 'facebook', 'weitere_kontakte',
   'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht', 'rechner'];
-// Der Weg eines Betriebs. Jede Phase hat ihre eigene Checkliste und gehört zu einer oder zwei Stufen
-export const PHASEN = [
-  { name: 'Plan festlegen', stufen: ['gefunden'], punkte: ['Betrieb und Webseite angesehen', 'Festgelegt, was wir verbessern', 'Festgelegt, was wir automatisieren', 'Weg zu planbaren Anfragen festgelegt'] },
-  { name: 'Webseite nachbauen', stufen: ['gefunden'], punkte: ['Aufbau und Leistungen der alten Seite übernommen', 'Neuen Entwurf gebaut', 'Terminbuchung oder Anfrageformular eingebaut', 'Am Handy und am PC geprüft', 'Entwurf zum Vorzeigen bereit'] },
-  { name: 'Kontakt aufnehmen', stufen: ['gefunden'], punkte: ['Brief mit kurzem Website-Check geschickt', 'Vorbeigegangen und vorgestellt', 'Gespräch vereinbart'] },
-  { name: 'Gespräch und Angebot', stufen: ['kontaktiert', 'angebot'], punkte: ['Entwurf gezeigt', 'Ziele und Wünsche besprochen', 'Angebot geschickt', 'Nachgefasst', 'Angebot bestätigt'] },
-  { name: 'Start und Unterlagen', stufen: ['kunde'], punkte: ['Vertrag zur Datenverarbeitung unterschrieben', 'Logo und Bilder erhalten', 'Texte und Leistungen abgestimmt', 'Zugänge zu Domain und Webseite geklärt'] },
-  { name: 'Webseite online bringen', stufen: ['kunde'], punkte: ['Rückmeldung eingearbeitet', 'Impressum und Datenschutz geprüft', 'Freigabe erhalten', 'Webseite online'] },
-  { name: 'Automatisierung einrichten', stufen: ['kunde'], punkte: ['Terminbuchung eingerichtet', 'Anfrageformular mit automatischer Antwort eingerichtet', 'Terminerinnerungen eingerichtet', 'Alles einmal durchgetestet'] },
-  { name: 'Planbare Anfragen', stufen: ['kunde'], punkte: ['Zugriff auf das Meta-Werbekonto', 'Messung der Anfragen getestet', 'Anzeigen freigegeben', 'Anzeigen gestartet', 'Erste Monatsabrechnung geschickt'] },
-];
 // Was Dominik anbieten kann, in der Reihenfolge zum Nachverkaufen. Der Name steht in FastBill vor dem Doppelpunkt, daran erkennt das CRM die Leistung wieder.
 // „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
 export const LEISTUNGEN = [
@@ -51,13 +40,8 @@ function wert(roh) {
   return s.replace(/^'(.*)'$/, '$1');
 }
 
-// Ohne eigene Checkliste gilt die Vorlage. In der Notiz steht sie erst, wenn dort etwas geändert wird
-const mitCheckliste = text => /^## Checkliste/m.test(text) ? text
-  : `${text.trimEnd()}\n\n## Checkliste\n${PHASEN.map(p => [`### ${p.name}`, ...p.punkte.map(x => '- [ ] ' + x)].join('\n')).join('\n')}\n`;
-const passt = (name, status) => !!PHASEN.find(p => p.name === name)?.stufen.includes(status);
-
 export function lies(text) {
-  const { kopf, rumpf } = teile(mitCheckliste(text));
+  const { kopf, rumpf } = teile(text);
   const felder = {};
   for (const z of kopf) {
     const m = /^([a-z_]+):(.*)$/.exec(z);
@@ -73,12 +57,8 @@ export function lies(text) {
   }
   const zeilen = t => abschnitte[Object.keys(abschnitte).find(k => k.startsWith(t))] || [];
   const finde = (t, muster, bau) => zeilen(t).flatMap(z => { const m = muster.exec(z); return m ? [{ zeile: z, ...bau(m) }] : []; });
-  let gruppe = '';
-  const checkliste = finde('Checkliste', /^(?:### (.+)|- \[([ x])\] (.+))$/, m => { if (m[1]) gruppe = m[1]; return { gruppe, fertig: m[2] === 'x', text: m[3] }; }).filter(p => p.text);
-  const phasen = [...new Set([...PHASEN.map(p => p.name), ...checkliste.map(p => p.gruppe)])].map(name => ({ name, punkte: checkliste.filter(p => p.gruppe === name) }));
-  if (!phasen.some(p => p.name === felder.phase)) felder.phase = PHASEN.find(p => p.stufen.includes(felder.status))?.name || PHASEN[0].name;
   return {
-    ...felder, phasen,
+    ...felder,
     befund: zeilen('Befund'), verbessern: zeilen('Was wir verbessern'), automatisieren: zeilen('Was wir automatisieren'), verlauf: zeilen('Kontaktverlauf'),
     aufgaben: finde('Aufgaben', /^- \[([ x])\] (?:(\d{4}-\d{2}-\d{2}) )?(.+)$/, m => ({ fertig: m[1] === 'x', datum: m[2] || '', text: m[3] })),
     einnahmen: finde('Einnahmen', /^- (\d{4}-\d{2}-\d{2}): (\d+(?:\.\d{1,2})?) €(?: (.*))?$/, m => ({ datum: m[1], betrag: Number(m[2]), text: m[3] || '' })),
@@ -105,29 +85,23 @@ export function setze(text, feld, neu) {
   return `---\n${kopf.join('\n')}\n---\n${rumpf}`;
 }
 
-// Bereich eines Abschnitts (oder einer Gruppe darin) ohne Leerzeilen am Ende
-function bereich(zeilen, titel, gruppe) {
+// Bereich eines Abschnitts ohne Leerzeilen am Ende
+function bereich(zeilen, titel) {
   let start = zeilen.findIndex(z => z.startsWith('## ' + titel));
   if (start < 0) return null;
   let ende = zeilen.findIndex((z, i) => i > start && z.startsWith('## '));
   if (ende < 0) ende = zeilen.length;
-  if (gruppe) {
-    const g = zeilen.findIndex((z, i) => i > start && i < ende && z === '### ' + gruppe);
-    if (g >= 0) { start = g; const n = zeilen.findIndex((z, i) => i > g && i < ende && z.startsWith('### ')); if (n >= 0) ende = n; }
-  }
   while (ende > start + 1 && !zeilen[ende - 1].trim()) ende--;
   return [start, ende];
 }
-export function anhaengen(text, titel, zeile, gruppe) {
-  if (titel === 'Checkliste') text = mitCheckliste(text);
+export function anhaengen(text, titel, zeile) {
   const zeilen = text.replace(/\r\n/g, '\n').trimEnd().split('\n');
   if (!bereich(zeilen, titel)) zeilen.push('', '## ' + titel);
-  zeilen.splice(bereich(zeilen, titel, gruppe)[1], 0, zeile);
+  zeilen.splice(bereich(zeilen, titel)[1], 0, zeile);
   return zeilen.join('\n') + '\n';
 }
 // Zeile ersetzen, ohne neue Zeile entfernen. Gesucht wird der Inhalt, nicht die Position
 export function ersetze(text, titel, alt, neu) {
-  if (titel === 'Checkliste') text = mitCheckliste(text);
   const zeilen = text.replace(/\r\n/g, '\n').split('\n');
   const [start, ende] = bereich(zeilen, titel) || [0, 0];
   const i = zeilen.findIndex((z, i) => i > start && i < ende && z === alt);
@@ -142,7 +116,6 @@ export function neueAufgabe(text, aufgabe, datum) {
   if (datum && !istDatum(datum)) throw fehler(400, 'Bitte ein gültiges Datum wählen.');
   return anhaengen(text, 'Aufgaben', `- [ ] ${datum ? datum + ' ' : ''}${pflicht(aufgabe, 'Die Aufgabe ist leer.')}`);
 }
-export const neuerPunkt = (text, punkt, gruppe) => anhaengen(text, 'Checkliste', `- [ ] ${pflicht(punkt, 'Der Punkt ist leer.')}`, gruppe);
 export const neuerStrich = (text, titel, punkt) => anhaengen(text, titel, `- ${pflicht(punkt, 'Der Punkt ist leer.')}`);
 export const hake = (text, titel, zeile, fertig) => ersetze(text, titel, zeile, zeile.replace(/^- \[[ x]\]/, fertig ? '- [x]' : '- [ ]'));
 export function neueEinnahme(text, betrag, datum, wofuer) {
@@ -178,14 +151,8 @@ export function merkeLeistungen(text, positionen, stand, datum) {
 }
 export const naechsteLeistung = b => LEISTUNGEN.find(l => !b.leistungen[l.name] && (!l.nach || b.leistungen[l.nach]?.stand === 'hat'));
 export function setzeStatus(text, status, heute) {
-  let t = setze(text, 'status', status);
-  const b = lies(t);
-  if (status !== 'verloren' && !passt(b.phase, status)) {
-    const p = b.phasen.filter(x => passt(x.name, status));
-    t = setze(t, 'phase', (p.find(x => x.punkte.some(y => !y.fertig)) || p[0]).name);
-  }
-  if (status === 'verloren' && b.betreuung_ab && !b.betreuung_bis) t = setze(t, 'betreuung_bis', heute);
-  return t;
+  const t = setze(text, 'status', status), b = lies(t);
+  return status === 'verloren' && b.betreuung_ab && !b.betreuung_bis ? setze(t, 'betreuung_bis', heute) : t;
 }
 
 // Anfrage von der Webseite eintragen. Vorhandene Angaben bleiben stehen, dieselbe Anfrage zählt nur einmal
@@ -196,17 +163,6 @@ export function trageAnfrageEin(text, a, heute) {
   for (const [feld, neu] of [['ansprechperson', a.name], ['telefon', a.telefon], ['email', a.email], ['quelle', 'Webseite']]) if (neu && !b[feld]) text = setze(text, feld, neu);
   if (['gefunden', 'verloren'].includes(b.status)) text = setzeStatus(text, 'kontaktiert', heute);
   return neueAufgabe(protokolliere(text, eintrag, a.tag), `${a.telefon ? 'Zurückrufen' : 'Antworten'}: ${a.name}`, heute);
-}
-
-// Eine Phase weiter vorn hebt die Stufe an. Zurückblättern stuft einen Betrieb nie herunter
-export function stufeBei(b, phase) {
-  const ziel = PHASEN.find(p => p.name === phase)?.stufen[0], rang = Object.keys(STATUS);
-  return ziel && b.status !== 'verloren' && rang.indexOf(ziel) > rang.indexOf(b.status) ? ziel : b.status;
-}
-export function setzePhase(text, phase) {
-  const b = lies(text);
-  if (!b.phasen.some(p => p.name === phase)) throw fehler(400, 'Unbekannte Phase.');
-  return setze(setze(text, 'phase', phase), 'status', stufeBei(b, phase));
 }
 
 export const betreutIm = (b, monat) => Number(b.betreuung) && b.betreuung_ab && b.betreuung_ab.slice(0, 7) <= monat && (!b.betreuung_bis || b.betreuung_bis.slice(0, 7) >= monat) ? Number(b.betreuung) : 0;

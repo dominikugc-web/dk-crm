@@ -87,7 +87,7 @@ a.kachel:hover { border-color: #4a5bc4; }
 .plus { color: var(--gruen); } .minus { color: var(--rot); }
 .balken { height: 6px; margin-top: 8px; border-radius: 3px; background: #1d2550; overflow: hidden; } .balken i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #3f7cf5, #a855f7); transition: width .6s var(--schwung); }
 
-.gross { grid-column: span 8; } .schmal { grid-column: span 4; } .drittel { grid-column: span 4; }
+.gross { grid-column: span 8; } .schmal { grid-column: span 4; } .haelfte { grid-column: span 6; }
 .kartenkopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 8px; } .kartenkopf > a { font-size: 14px; font-weight: 600; text-decoration: none; padding: 8px 0; } .kartenkopf > a:hover { text-decoration: underline; }
 .monat { display: flex; align-items: center; margin-right: -8px; } .monat span { min-width: 8.5em; text-align: center; font-weight: 550; }
 .legende { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; min-height: 32px; font-size: 14px; color: var(--leise); }
@@ -128,9 +128,6 @@ a.kachel:hover { border-color: #4a5bc4; }
 .aufgabe > a { color: inherit; text-decoration: none; padding: 4px 0; } .aufgabe > a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .aufgabe strong { display: block; font-weight: 600; line-height: 1.35; } .aufgabe small { font-size: 14px; color: var(--leise); }
 .aufgabe time { font-size: 14px; color: var(--leise); }
-.aufgabe:has(input[type=date]) { flex-wrap: wrap; row-gap: 0; } .aufgabe:has(input[type=date]) > span { flex-basis: 60%; }
-.aufgabe input[type=date] { order: 1; width: 150px; flex: none; min-height: 36px; margin-left: 28px; padding: 0 4px; border-color: transparent; background: none; color: var(--leise); }
-.aufgabe input[type=date]:is(:hover, :focus) { border-color: var(--rand); }
 .aufgabe:has(:checked) > span { color: var(--leise); text-decoration: line-through; }
 
 /* Betriebe */
@@ -183,11 +180,7 @@ a.kachel:hover { border-color: #4a5bc4; }
 .arbeit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .arbeit > div { display: grid; gap: 16px; align-content: start; }
 .arbeit section { min-width: 0; }
-.projekt .kartenkopf { min-height: 0; margin: 0; } .projekt .kartenkopf small, .weiter small, .phasen small { color: var(--leise); font-size: 14px; } .projekt .kartenkopf small { white-space: nowrap; } .projekt > .balken { margin: 4px 0 6px; }
 .weiter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 18px 0 8px; } .weiter .knopf { white-space: normal; text-align: left; padding-block: 8px; }
-.projekt h4 { margin: 14px 0 4px; font-size: 15px; font-weight: 550; color: var(--leise); }
-.phasen { margin: 0; padding-left: 26px; } .phasen > li { padding: 8px 0 8px 4px; border-bottom: 1px solid var(--linie); } .phasen > li::marker { color: var(--leise); }
-.phasen > li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; } .phasen .text { margin: 2px 0 0; } .phasen .fertig { color: var(--leise); text-decoration: line-through; }
 .textknopf { min-height: 32px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--akzent); font-size: 14px; } .textknopf:hover { text-decoration: underline; }
 .text li { padding: 5px 0 5px 16px; text-indent: -16px; max-width: 70ch; overflow-wrap: anywhere; } .text li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 10px; border-radius: 1px; background: var(--rand); vertical-align: middle; }
 .buchung li { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--linie); }
@@ -247,7 +240,7 @@ body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; p
 @media (max-width: 1380px) { .arbeit { grid-template-columns: minmax(0, 1fr); } .arbeit > * { max-width: 760px; } #betriebe { grid-template-columns: 330px minmax(0, 1fr); } }
 @media (max-width: 1280px) {
   .kopf { width: 72px; } .kopf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } main { margin-left: 72px; } .marke { padding: 0 4px; }
-  .gross, .schmal { grid-column: 1 / -1; } .drittel { grid-column: span 6; } .drittel:last-child { grid-column: 1 / -1; } .kachel:nth-child(n) { grid-column: span 4; } .kachel:nth-child(-n + 4) { grid-column: span 6; }
+  .gross, .schmal { grid-column: 1 / -1; } .kachel:nth-child(n) { grid-column: span 4; } .kachel:nth-child(-n + 4) { grid-column: span 6; }
 }
 @media (max-width: 900px) {
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); } body.gesperrt { padding: 0; } main { margin: 0; } .nur-pc { display: none !important; }
@@ -256,7 +249,7 @@ body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; p
   .kopf nav { position: fixed; z-index: 3; inset: auto 0 0; display: flex; gap: 0; background: #080b1a; border-top: 1px solid var(--linie); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
   .kopf nav > *, #neu { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 54px; padding: 0; font-size: 13px; } .kopf nav svg { width: 22px; height: 22px; }
   .kopf nav > [aria-current=page] { background: none; box-shadow: none; color: var(--akzent); }
-  #uebersicht { gap: 12px; padding: 4px 14px 28px; } .drittel:nth-child(n) { grid-column: 1 / -1; } .kacheln { gap: 10px; grid-template-columns: 1fr 1fr; } .kachel:nth-child(n) { grid-column: auto; padding: 14px; } .kachel:first-child { grid-column: 1 / -1; } .kachel > strong { font-size: 23px; } .kachel:first-child > strong { font-size: 32px; }
+  #uebersicht { gap: 12px; padding: 4px 14px 28px; } .haelfte { grid-column: 1 / -1; } .kacheln { gap: 10px; grid-template-columns: 1fr 1fr; } .kachel:nth-child(n) { grid-column: auto; padding: 14px; } .kachel:first-child { grid-column: 1 / -1; } .kachel > strong { font-size: 23px; } .kachel:first-child > strong { font-size: 32px; }
   h1 { font-size: 23px; } .feldkarte { padding: 16px 14px; } .monatname span { display: none; } .skala, .plot { height: 210px; } .skala { font-size: 12px; } .diagramm { gap: 6px; } #t-kurve { white-space: nowrap; } .monat span { min-width: 7em; font-size: 14px; } #t-kurve { font-size: 17px; } .kartenkopf { flex-wrap: wrap; gap: 0 8px; } .posten { grid-template-columns: 1fr; }
   .rolle { flex: none; overflow: visible; } .schnell { grid-template-columns: minmax(0, 1fr) 138px 46px; }
   #betriebe { display: block; height: auto; } .spalte { border: 0; } .suchzeile { padding-top: 4px; } .karte { display: none; padding: 0 14px 28px; }

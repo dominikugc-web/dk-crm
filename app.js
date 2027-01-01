@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=20';
-import { Speicher, dateiname } from './speicher.js?v=20';
-import * as konto from './konto.js?v=20';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=20';
+import * as n from './notiz.js?v=21';
+import { Speicher, dateiname } from './speicher.js?v=21';
+import * as konto from './konto.js?v=21';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=21';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -51,7 +51,7 @@ function uebernehmen() {
   betriebe = speicher.liste().map(({ id, text }) => {
     const basis = { id, name: id.slice(0, -3).normalize('NFC') };
     try { return { ...basis, ...n.lies(text) }; }
-    catch (e) { return { ...basis, status: 'gefunden', befund: [], verbessern: [], automatisieren: [], verlauf: [], aufgaben: [], phasen: [], einnahmen: [], leads: [], leistungen: {}, fehler: e.message }; }
+    catch (e) { return { ...basis, status: 'gefunden', befund: [], verbessern: [], automatisieren: [], verlauf: [], aufgaben: [], einnahmen: [], leads: [], leistungen: {}, fehler: e.message }; }
   });
   if (!monat) { // läuft der Monat ohne Ziel, aber das nächste Ziel steht schon: dort beginnen
     const jetzt = heute().slice(0, 7), ziele = Object.keys(speicher.ziele()).sort();
@@ -73,8 +73,8 @@ async function speichere(tun, { form, fertig = 'Gespeichert', zurueck } = {}) {
   finally { offeneSpeicherungen--; }
 }
 const sichern = (id, neu, was, opt) => speichere(() => speicher.aendern(id, neu, was), opt);
-const entfernen = (b, titel, zeile, gruppe) => sichern(b.id, t => n.ersetze(t, titel, zeile), titel, {
-  fertig: 'Entfernt', zurueck: () => sichern(b.id, t => n.anhaengen(t, titel, zeile, gruppe), titel) });
+const entfernen = (b, titel, zeile) => sichern(b.id, t => n.ersetze(t, titel, zeile), titel, {
+  fertig: 'Entfernt', zurueck: () => sichern(b.id, t => n.anhaengen(t, titel, zeile), titel) });
 
 // Inhalt austauschen, ohne angefangene Eingaben und den Fokus zu verlieren
 function tausche(ziel, schluessel, ...kinder) {
@@ -150,9 +150,8 @@ function uebersicht() {
       kachel('user-round-search', 'Noch zu kontaktieren', String(frei), frei ? 'Betriebe ansehen' : 'alle kontaktiert', { ziel: zurStufe('gefunden') })),
     felderKarte('gross', 't-kurve', ...kurve(jahr, e, ziel)),
     felderKarte('schmal todo', 't-todo', kopfzeile('t-todo', 'Zu tun'), el('div', { className: 'rolle' }, ...aufgabenHeute(auf)), neueAufgabe()),
-    felderKarte('drittel', 't-beste', kopfzeile('t-beste', 'Beste Betriebe', el('a', zurStufe('gefunden'), 'Alle ansehen')), ...besteBetriebe()),
-    felderKarte('drittel', 't-projekte', kopfzeile('t-projekte', 'Laufende Projekte'), ...projekte()),
-    felderKarte('drittel', 't-ring', kopfzeile('t-ring', 'Kunden und Stufen'), ...ring()));
+    felderKarte('haelfte', 't-beste', kopfzeile('t-beste', 'Beste Betriebe', el('a', zurStufe('gefunden'), 'Alle ansehen')), ...besteBetriebe()),
+    felderKarte('haelfte', 't-ring', kopfzeile('t-ring', 'Kunden und Stufen'), ...ring()));
 }
 
 /* ---------- Anfragen von der Webseite ---------- */
@@ -243,16 +242,6 @@ function besteBetriebe() {
   if (!l.length) return [el('p', { className: 'nichts' }, 'Alle Betriebe sind kontaktiert. Zeit für neue Adressen.')];
   return [el('ul', { className: 'reihen' }, ...l.map(b => el('li', {}, el('a', { href: zuBetrieb(b.id) }, branchenbild(b),
     el('span', {}, el('strong', {}, b.name), el('small', {}, [b.branche, b.ort].filter(Boolean).join(', '))), punkteVon(Number(b.potenzial || 0))))))];
-}
-function projekte() {
-  const l = betriebe.filter(b => b.status !== 'verloren').map(b => {
-    const i = b.phasen.findIndex(p => p.name === b.phase), p = b.phasen[i], f = p ? p.punkte.filter(x => x.fertig).length : 0;
-    return { b, i, p, f, naechster: p?.punkte.find(x => !x.fertig) };
-  }).filter(x => x.i > 0 && (x.naechster || x.i < x.b.phasen.length - 1)).sort((x, y) => y.i - x.i || x.b.name.localeCompare(y.b.name, 'de'));
-  if (!l.length) return [el('p', { className: 'nichts' }, 'Noch kein Projekt gestartet. Öffne einen Betrieb, leg den Plan fest und klick auf „Projekt starten“.')];
-  return [el('ul', { className: 'reihen' }, ...l.slice(0, 6).map(({ b, i, p, f, naechster }) => el('li', {}, el('a', { href: zuBetrieb(b.id) }, branchenbild(b),
-    el('span', {}, el('strong', {}, b.name), el('small', {}, `${p.name}: ${naechster ? naechster.text : 'alles erledigt'}`), balken((i + (p.punkte.length ? f / p.punkte.length : 1)) / b.phasen.length, `Phase ${i + 1} von ${b.phasen.length}`)), el('small', {}, `Phase ${i + 1} von ${b.phasen.length}`))))),
-    l.length > 6 ? el('p', { className: 'nichts' }, `und ${l.length - 6} weitere`) : null].filter(Boolean);
 }
 function ring() {
   const zahl = Object.fromEntries(Object.keys(n.STATUS).map(s => [s, betriebe.filter(b => b.status === s).length])), alle = betriebe.length;
@@ -406,27 +395,7 @@ function ergebnis(x, r) {
 }
 
 const block = (titel, ...inhalt) => el('section', { className: 'feldkarte' }, el('h3', {}, titel), ...inhalt);
-const entferner = (b, titel, zeile, name, gruppe) => el('button', { type: 'button', className: 'rund', 'aria-label': `${name} entfernen`, title: 'Entfernen', onclick: () => entfernen(b, titel, zeile, gruppe) }, zeichen('x'));
-
-// Nur die aktuelle Phase liegt offen. Alles Weitere steht unter „Mehr anzeigen“
-function projekt(b, formular) {
-  const i = b.phasen.findIndex(p => p.name === b.phase), jetzt = b.phasen[i], danach = b.phasen[i + 1];
-  const fertig = p => p.punkte.filter(x => x.fertig).length, stand = p => p.punkte.length ? `${fertig(p)} von ${p.punkte.length}` : 'keine Schritte';
-  const wechsle = p => sichern(b.id, t => n.setzePhase(t, p.name), 'phase', { fertig: `Phase: ${p.name}`,
-    zurueck: () => sichern(b.id, t => n.setze(n.setze(t, 'phase', b.phase), 'status', b.status), 'phase') });
-  const hinweis = p => { const s = n.stufeBei(b, p.name); return s === b.status ? null : el('small', {}, `Die Stufe wechselt dabei auf „${n.STATUS[s]}“.`); };
-  const andere = (p, mitPunkten) => el('li', {}, el('div', {}, el('strong', {}, p.name), el('small', {}, stand(p)), el('button', { type: 'button', className: 'textknopf', 'aria-label': `Zu ${p.name} wechseln`, onclick: () => wechsle(p) }, 'Wechseln')),
-    mitPunkten && p.punkte.length ? el('ul', { className: 'text' }, ...p.punkte.map(x => el('li', { className: x.fertig ? 'fertig' : '' }, x.text))) : null);
-  return el('section', { className: 'feldkarte projekt' },
-    el('div', { className: 'kartenkopf' }, el('h3', {}, jetzt.name), el('small', {}, `Phase ${i + 1} von ${b.phasen.length}`)),
-    balken(jetzt.punkte.length ? fertig(jetzt) / jetzt.punkte.length : 0, `${stand(jetzt)} erledigt`),
-    jetzt.punkte.length ? el('ul', { className: 'aufgaben' }, ...jetzt.punkte.map(x => el('li', { className: 'aufgabe' }, haken(b, 'Checkliste', x), el('span', {}, x.text), entferner(b, 'Checkliste', x.zeile, x.text, jetzt.name)))) : el('p', { className: 'nichts' }, 'Keine Schritte in dieser Phase.'),
-    formular('', f => sichern(b.id, t => n.neuerPunkt(t, f.punkt.value, jetzt.name), 'Checkliste', { form: f }), el('label', {}, 'Weiterer Schritt', el('input', { name: 'punkt', required: true, maxLength: 200, autocomplete: 'off', 'data-k': 'p' + jetzt.name })), el('button', { className: 'knopf leise' }, 'Hinzufügen')),
-    danach ? el('div', { className: 'weiter' }, el('button', { type: 'button', className: 'knopf' + (fertig(jetzt) < jetzt.punkte.length ? ' leise' : ''), onclick: () => wechsle(danach) }, `${i ? 'Weiter' : 'Projekt starten'}: ${danach.name}`), hinweis(danach)) : null,
-    el('details', { 'data-k': 'mehr' }, el('summary', {}, 'Mehr anzeigen'),
-      danach ? el('h4', {}, 'Kommt noch') : null, danach ? el('ol', { className: 'phasen', start: i + 2 }, ...b.phasen.slice(i + 1).map(p => andere(p, true))) : null,
-      i ? el('h4', {}, 'Liegt hinter dir') : null, i ? el('ol', { className: 'phasen' }, ...b.phasen.slice(0, i).map(p => andere(p, false))) : null));
-}
+const entferner = (b, titel, zeile, name) => el('button', { type: 'button', className: 'rund', 'aria-label': `${name} entfernen`, title: 'Entfernen', onclick: () => entfernen(b, titel, zeile) }, zeichen('x'));
 
 /* ---------- Was er schon hat und was noch offen ist ---------- */
 function leistungen(b) {
@@ -558,12 +527,6 @@ function karte(b) {
   const wahl = (name, titel, optionen, wert, tun) => el('fieldset', { className: 'wahl' }, el('legend', {}, titel), el('div', {}, ...optionen.map(([k, t]) => el('label', {},
     el('input', { type: 'radio', name, value: k, checked: String(wert || '') === k, 'data-k': name + k, onchange: () => tun(k) }), el('span', {}, t)))));
 
-  const offeneA = b.aufgaben.filter(a => !a.fertig).sort((x, y) => (x.datum || '9').localeCompare(y.datum || '9')), fertigeA = b.aufgaben.filter(a => a.fertig);
-  const aufgabe = a => el('li', { className: 'aufgabe' }, haken(b, 'Aufgaben', a), el('span', {}, a.text),
-    a.fertig ? null : el('input', { type: 'date', defaultValue: a.datum, 'data-k': 'd' + a.zeile, 'aria-label': `Datum für ${a.text}`, className: a.datum && a.datum < heute() ? 'spaet' : '',
-      onchange: e => { const w = e.target.value; if (fertigesDatum(e.target)) sichern(b.id, t => n.ersetze(t, 'Aufgaben', a.zeile, `- [ ] ${w ? w + ' ' : ''}${a.text}`), 'Aufgaben'); } }),
-    entferner(b, 'Aufgaben', a.zeile, a.text));
-
   const istKunde = b.status === 'kunde' || b.einnahmen.length || b.leads.length || b.betreuung;
   const jetzt = heute().slice(0, 7);
 
@@ -602,16 +565,12 @@ function karte(b) {
     b.fehler ? null : leistungen(b),
     el('div', { className: 'arbeit' },
       el('div', {},
-        block('Aufgaben',
-          offeneA.length ? el('ul', { className: 'aufgaben' }, ...offeneA.map(aufgabe)) : el('p', { className: 'nichts' }, 'Keine offene Aufgabe.'),
-          formular('mit-datum', f => sichern(b.id, t => n.neueAufgabe(t, f.text.value, f.datum.value), 'Aufgaben', { form: f, fertig: 'Aufgabe angelegt' }),
-            el('label', {}, 'Neue Aufgabe', el('input', { name: 'text', required: true, maxLength: 200, autocomplete: 'off', 'data-k': 'neu-aufgabe' })),
-            el('label', {}, 'Fällig am', el('input', { name: 'datum', type: 'date', 'data-k': 'neu-datum' })), el('button', { className: 'knopf' }, 'Anlegen')),
-          fertigeA.length ? el('details', { 'data-k': 'erledigt' }, el('summary', {}, `Erledigt (${fertigeA.length})`), el('ul', { className: 'aufgaben' }, ...fertigeA.map(aufgabe))) : null),
-        b.phasen.length ? projekt(b, formular) : null,
         block('Verlauf', punkte([...b.verlauf].reverse()),
           formular('', f => sichern(b.id, t => n.protokolliere(t, f.eintrag.value, heute()), 'Kontaktverlauf', { form: f, fertig: 'Eingetragen' }),
-            el('label', {}, 'Neuer Eintrag mit heutigem Datum', el('input', { name: 'eintrag', required: true, maxLength: 500, autocomplete: 'off', 'data-k': 'neu-eintrag' })), el('button', { className: 'knopf' }, 'Eintragen')))),
+            el('label', {}, 'Neuer Eintrag mit heutigem Datum', el('input', { name: 'eintrag', required: true, maxLength: 500, autocomplete: 'off', 'data-k': 'neu-eintrag' })), el('button', { className: 'knopf' }, 'Eintragen'))),
+        block('Was fehlt oder veraltet ist', punkte(b.befund)),
+        sammlung('Was wir verbessern', b.verbessern, 'Weitere Verbesserung'),
+        sammlung('Was wir automatisieren', b.automatisieren, 'Weitere Automatisierung')),
       el('div', {},
         b.fehler ? null : belege(b),
         ...(istKunde ? [geldblock] : []),
@@ -627,9 +586,6 @@ function karte(b) {
             formular('mit-datum', f => sichern(b.id, t => n.setzeLeads(t, f.monat.value, f.anzahl.value, b.lead_preis), 'Leads', { form: f }),
               el('label', {}, 'Monat', el('select', { name: 'monat' }, ...[0, -1, -2, -3, -4, -5].map(d => el('option', { value: monatPlus(jetzt, d) }, monatName(monatPlus(jetzt, d)))))),
               el('label', {}, 'Anzahl gesamt', el('input', { name: 'anzahl', type: 'number', min: 0, max: 99999, step: 1, required: true, inputMode: 'numeric', 'data-k': 'neu-leads' })), el('button', { className: 'knopf' }, 'Eintragen')))] : []),
-        block('Was fehlt oder veraltet ist', punkte(b.befund)),
-        sammlung('Was wir verbessern', b.verbessern, 'Weitere Verbesserung'),
-        sammlung('Was wir automatisieren', b.automatisieren, 'Weitere Automatisierung'),
         ...(istKunde ? [] : [geldblock]),
         el('details', { 'data-k': 'daten' }, el('summary', {}, 'Kontaktdaten bearbeiten'), el('div', { className: 'form paar' }, ...Object.entries(DATEN).map(([k, t]) => feld(k, t)))),
         el('button', { type: 'button', className: 'knopf leise mit-bild weg', onclick: () => frageLoeschen(b) }, zeichen('trash'), 'Betrieb löschen'))));
