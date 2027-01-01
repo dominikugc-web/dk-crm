@@ -126,3 +126,11 @@ test('Überblick: Punkte gehen in Leistungen auf, Eingebautes steht im Verlauf u
   assert.equal(k(n.nimmZurueck(n.baueEin(angeboten, 'Werbevideos', 'hat', '2027-02-01'), n.lies(angeboten), 'Werbevideos'), 'Werbevideos').stand, 'angeboten');
   assert.throws(() => n.baueEin(t, 'gibt es nicht', 'hat', '2027-02-01'));
 });
+test('Preise: einmalig und Retainer getrennt, ohne Eintrag kein Preis', () => {
+  const p = n.preise([{ TITLE: 'Neue Webseite: Text', UNIT_PRICE: '20.00' }, { TITLE: 'Betreuung: Text', UNIT_PRICE: '3.50' }, { TITLE: 'Google-Profil', UNIT_PRICE: 4 }]);
+  assert.deepEqual(p('Neue Webseite'), { einmalig: 20, retainer: 3.5, danach: 'Betreuung' });
+  assert.deepEqual(p('Betreuung'), { einmalig: 0, retainer: 3.5, danach: '' });
+  assert.deepEqual(p('Google-Profil'), { einmalig: 4, retainer: 0, danach: '' });
+  assert.deepEqual(p('Foto-Upload'), { einmalig: 0, retainer: 0, danach: '' });
+  assert.equal(p('Planbare Anfragen').einmalig, 0);
+});

@@ -1,12 +1,12 @@
-import * as n from './notiz.js?v=24';
-import { Speicher, dateiname } from './speicher.js?v=24';
-import * as konto from './konto.js?v=24';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=24';
+import * as n from './notiz.js?v=25';
+import { Speicher, dateiname } from './speicher.js?v=25';
+import * as konto from './konto.js?v=25';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=25';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
 let betriebe = [], filter = '', monat = '', zielAn, speicher = null, offeneSpeicherungen = 0, listenHoehe = 0;
-const OHNE = { zugang: null, stand: null, leistungen: null, fehler: '', zeit: 0, bereit: false };
+const OHNE = { zugang: null, stand: null, leistungen: null, preise: '', fehler: '', zeit: 0, bereit: false };
 let fb = { ...OHNE }, anfragen = [], anfragenFehler = '';
 
 // Kein Zoom beim Doppeltippen; touch-action allein ändert das in Safari auf dem iPhone nicht. Zwei Finger zoomen weiter.
@@ -360,6 +360,12 @@ function ergebnis(x, r) {
   ];
 }
 
+async function ladePreise() {
+  const lauf = fb;
+  lauf.preise = 'Preis lädt …';
+  try { lauf.leistungen ||= await lauf.zugang.leistungen(); lauf.preise = ''; } catch (e) { lauf.preise = e.message; }
+  if (lauf === fb) zeichne();
+}
 // Überblick je Betrieb: oben was eingebaut ist, darunter alle Bereiche mit ihren Verbindungen, Fehlendes grau
 function ueberblick(b) {
   if (!b || b.fehler) return tausche($('ueberblick'), '', el('p', { className: 'nichts' }, b ? b.fehler + ' ' : 'Diesen Betrieb gibt es nicht mehr. ', el('a', { href: '#/betriebe' }, 'Alle Betriebe')));
@@ -370,11 +376,20 @@ function ueberblick(b) {
   const schalte = (k, ja) => sichern(b.id, t => n.baueEin(t, k.name, ja ? 'hat' : '', heute()), 'Überblick', { fertig: ja ? 'Eingebaut, steht im Verlauf' : 'Nicht mehr eingebaut', zurueck: () => sichern(b.id, t => n.nimmZurueck(t, b, k.name), 'Überblick') });
   const stand = k => an(k) ? `${k.art === 'verbessert' ? 'Verbessert' : 'Automatisiert'} seit ${datum(k.datum)}` : k.stand === 'arbeit' ? 'In Arbeit' : k.stand === 'angeboten' ? 'Angeboten, noch nicht eingebaut' : 'Noch nicht eingebaut';
   const zeige = k => { const d = $(kennung(k)); d.open = true; d.querySelector('summary').focus(); };
+  if (fb.zugang && !fb.leistungen && !fb.preise) ladePreise();
+  const preisVon = fb.leistungen && n.preise(fb.leistungen), zeile = (was, betrag) => el('p', { className: 'k-preis' }, was + ' ', el('strong', {}, betrag));
+  const preis = k => {
+    if (!preisVon) return el('p', { className: 'k-preis' }, !fb.bereit ? 'Preis lädt …' : fb.zugang ? fb.preise : fb.fehler || 'Für den Preis zuerst im Betrieb FastBill verbinden.');
+    const { einmalig, retainer, danach } = preisVon(k.name), dabei = retainer && (!danach || karten.some(x => x.name === danach));
+    if (!einmalig && !dabei) return el('p', { className: 'k-preis' }, 'Noch kein eigener Preis in FastBill');
+    return [einmalig ? zeile('Einmalig:', euro(einmalig)) : null, dabei ? zeile(danach ? `Retainer danach, ${danach}:` : 'Retainer:', euro(retainer) + ' im Monat') : null];
+  };
   // Zu sehen ist nur die Überschrift, der Rest klappt auf. Immer nur eine Karte ist offen
   const karte = k => el('li', {}, el('details', { id: kennung(k), name: 'karte', 'data-k': 'd' + k.name, className: an(k) ? 'an' : k.stand === 'arbeit' ? 'arbeitet' : 'aus', ontoggle: e => e.target.open && e.target.querySelector('.k-inhalt').scrollIntoView({ block: 'nearest' }) },
     el('summary', { 'aria-label': `${k.name}, ${stand(k)}` }, zeichen(k.icon), el('strong', {}, k.name), zeichen('chevron-right')),
     el('div', { className: 'k-inhalt' },
       k.text ? el('p', {}, k.text) : null,
+      preis(k),
       el('p', { className: 'k-stand' }, stand(k)),
       el('ul', { className: 'k-wege', 'aria-label': 'Verknüpft mit' }, ...verbunden(k).map(([wie, x]) => el('li', {}, el('button', { type: 'button', className: an(k) && an(x) ? 'an' : '', onclick: () => zeige(x) }, el('small', {}, wie), ' ', x.name)))),
       el('label', {}, el('input', { type: 'checkbox', checked: an(k), 'data-k': 'e' + k.name, 'aria-label': `${k.name} eingebaut`, onchange: e => schalte(k, e.target.checked) }), 'Eingebaut'))));

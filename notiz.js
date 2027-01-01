@@ -169,6 +169,14 @@ export function ueberblick(b) {
   }
   return karten;
 }
+// Preise aus der Leistungsliste in FastBill. Alles, was mit „Betreuung“ beginnt, ist ein Retainer, der Rest kostet einmalig
+export function preise(artikel) {
+  const liste = Object.fromEntries(artikel.map(a => [glatt(a.TITLE).split(':')[0].trim(), Number(a.UNIT_PRICE)]).filter(([, p]) => p > 0));
+  return name => {
+    const retainer = /^betreuung/i.test(name) ? name : LEISTUNGEN.find(l => l.nach === name)?.name;
+    return { einmalig: retainer === name ? 0 : liste[name] || 0, retainer: liste[retainer] || 0, danach: retainer === name ? '' : retainer || '' };
+  };
+}
 // Stand einer Karte setzen. Eingebautes steht danach mit Datum im Verlauf, beim Zurücknehmen verschwindet der Eintrag wieder
 export function baueEin(text, name, stand, datum) {
   const k = ueberblick(lies(text)).find(k => k.name === name), eintrag = 'Eingebaut: ' + name;
