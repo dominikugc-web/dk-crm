@@ -173,6 +173,13 @@ a.kachel:hover { border-color: #4a5bc4; }
 .wahl span { display: grid; place-items: center; min-height: 40px; min-width: 42px; padding: 0 14px; white-space: nowrap; }
 .wahl input:hover + span { background: var(--mulde); }
 .wahl input:checked + span { background: var(--verlauf); color: #fff; font-weight: 600; }
+.angebotskarte { margin-bottom: 16px; } .angebotskarte .kartenkopf { min-height: 0; flex-wrap: wrap; gap: 0 12px; margin: 0; } .angebotskarte small { font-size: 14px; color: var(--leise); } .angebotskarte > p { margin: 4px 0 0; }
+.angebotskarte ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+.angebotskarte li { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--linie); border-radius: 12px; background: var(--feld); }
+.angebotskarte li > div { display: flex; align-items: center; gap: 10px; line-height: 1.3; } .angebotskarte li svg { color: var(--akzent); } .angebotskarte select { margin-top: auto; }
+.angebotskarte .l-offen { border-style: dashed; border-color: var(--rand); }
+.angebotskarte .l-angeboten { border-color: var(--angebot); background: #a855f71f; } .angebotskarte .l-hat { border-color: var(--kunde); background: #12a58a26; } .angebotskarte .l-hat svg { color: var(--gruen); }
+.angebotskarte .l-nein :is(strong, svg) { color: var(--leise); }
 .arbeit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .arbeit > div { display: grid; gap: 16px; align-content: start; }
 .arbeit section { min-width: 0; }

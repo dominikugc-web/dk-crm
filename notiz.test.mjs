@@ -122,3 +122,16 @@ test('Anfrage von der Webseite: ergänzt, überschreibt nichts, zählt nur einma
   assert.equal(n.trageAnfrageEin(t, a, '2027-01-05'), t);
   assert.equal(n.lies(n.trageAnfrageEin(n.setze(N, 'status', 'kunde'), a, '2027-01-04')).status, 'kunde');
 });
+test('Leistungen: Angebot und Rechnung setzen den Stand, Pakete mit Inhalt, nie rückwärts', () => {
+  const stand = t => Object.fromEntries(Object.values(n.lies(t).leistungen).map(l => [l.name, l.stand]));
+  assert.equal(n.naechsteLeistung(n.lies(N)).name, 'Neue Webseite');
+  let t = n.merkeLeistungen(N, ['Neukunden-Paket: Mit Webseite\nText: mehr', 'Etwas Eigenes'], 'angeboten', '2027-01-05');
+  assert.deepEqual(stand(t), { 'Neue Webseite': 'angeboten', Werbevideos: 'angeboten', 'Planbare Anfragen': 'angeboten', 'Google-Profil': 'angeboten' });
+  assert.equal(n.naechsteLeistung(n.lies(t)).name, 'Online-Terminbuchung');
+  t = n.merkeLeistungen(t, ['Neue Webseite: Kunden verstehen Ihr Angebot'], 'hat', '2027-02-01');
+  assert.equal(n.merkeLeistungen(t, ['Neue Webseite'], 'angeboten', '2027-03-01'), t);
+  assert.equal(n.naechsteLeistung(n.lies(t)).name, 'Betreuung');
+  assert.equal(stand(n.merkeLeistungen(t, ['Betreuung mit Anzeigen'], 'hat', '2027-02-01')).Betreuung, 'hat');
+  assert.equal(stand(n.setzeLeistung(t, 'Werbevideos', '', '2027-02-01')).Werbevideos, undefined);
+  assert.throws(() => n.setzeLeistung(t, 'x', 'hat', '2027-02-01'));
+});

@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=19';
-import { Speicher, dateiname } from './speicher.js?v=19';
-import * as konto from './konto.js?v=19';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=19';
+import * as n from './notiz.js?v=20';
+import { Speicher, dateiname } from './speicher.js?v=20';
+import * as konto from './konto.js?v=20';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=20';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -51,7 +51,7 @@ function uebernehmen() {
   betriebe = speicher.liste().map(({ id, text }) => {
     const basis = { id, name: id.slice(0, -3).normalize('NFC') };
     try { return { ...basis, ...n.lies(text) }; }
-    catch (e) { return { ...basis, status: 'gefunden', befund: [], verbessern: [], automatisieren: [], verlauf: [], aufgaben: [], phasen: [], einnahmen: [], leads: [], fehler: e.message }; }
+    catch (e) { return { ...basis, status: 'gefunden', befund: [], verbessern: [], automatisieren: [], verlauf: [], aufgaben: [], phasen: [], einnahmen: [], leads: [], leistungen: {}, fehler: e.message }; }
   });
   if (!monat) { // läuft der Monat ohne Ziel, aber das nächste Ziel steht schon: dort beginnen
     const jetzt = heute().slice(0, 7), ziele = Object.keys(speicher.ziele()).sort();
@@ -428,6 +428,24 @@ function projekt(b, formular) {
       i ? el('h4', {}, 'Liegt hinter dir') : null, i ? el('ol', { className: 'phasen' }, ...b.phasen.slice(0, i).map(p => andere(p, false))) : null));
 }
 
+/* ---------- Was er schon hat und was noch offen ist ---------- */
+function leistungen(b) {
+  const zahl = s => n.LEISTUNGEN.filter(l => (b.leistungen[l.name]?.stand || '') === s).length, naechste = n.naechsteLeistung(b);
+  const kachel = l => {
+    const { stand = '', datum: tag } = b.leistungen[l.name] || {};
+    const wahl = el('select', { 'aria-label': `Stand ${l.name}`, 'data-k': 'l' + l.name, onchange: e => {
+      const neu = e.target.value; e.target.defaultValue = neu; // gespeicherter Stand zählt, nicht die Auswahl
+      sichern(b.id, t => neu === 'hat' ? n.merkeLeistungen(t, [l.name], neu, heute()) : n.setzeLeistung(t, l.name, neu, heute()), l.name);
+    } }, ...Object.entries(n.ANGEBOTEN).map(([k, t]) => el('option', { value: k, selected: k === stand }, t)));
+    wahl.defaultValue = stand;
+    return el('li', { className: 'l-' + (stand || 'offen') }, el('div', {}, zeichen(l.icon), el('strong', {}, l.name)), el('small', {}, l.nutzen), wahl, tag ? el('small', {}, `seit ${datum(tag)}`) : null);
+  };
+  return el('section', { className: 'feldkarte angebotskarte' },
+    el('div', { className: 'kartenkopf' }, el('h3', {}, 'Was du anbieten kannst'), el('small', {}, `${zahl('hat')} hat er, ${zahl('angeboten')} angeboten, ${zahl('')} offen`)),
+    naechste ? el('p', {}, 'Als Nächstes anbieten: ', el('strong', {}, naechste.name)) : null,
+    el('ul', {}, ...n.LEISTUNGEN.map(kachel)));
+}
+
 /* ---------- Angebote und Rechnungen (FastBill) ---------- */
 // Holt Angebote und Rechnungen und trägt neu bezahlte Rechnungen als Einnahme ein. FastBill erlaubt nur wenige Abfragen je Stunde
 async function abgleich(sofort) {
@@ -442,7 +460,7 @@ async function abgleich(sofort) {
       const b = betriebe.find(x => x.fastbill_kunde === String(r.CUSTOMER_ID)), id = String(r.INVOICE_ID);
       if (!b || (b.fastbill_gebucht || '').split(' ').includes(id)) continue;
       const tag = [r.PAID_DATE, r.INVOICE_DATE].map(d => String(d).slice(0, 10)).find(d => d >= '2020');
-      await sichern(b.id, t => n.bucheRechnung(t, id, einmalig(r), tag, `Rechnung ${r.INVOICE_NUMBER}`), 'Rechnung bezahlt', { fertig: `Rechnung ${r.INVOICE_NUMBER} ist bezahlt` });
+      await sichern(b.id, t => n.merkeLeistungen(n.bucheRechnung(t, id, einmalig(r), tag, `Rechnung ${r.INVOICE_NUMBER}`), r.ITEMS.map(p => p.DESCRIPTION), 'hat', tag || heute()), 'Rechnung bezahlt', { fertig: `Rechnung ${r.INVOICE_NUMBER} ist bezahlt` });
     }
   } catch (e) { if (lauf !== fb) return; fb.fehler = e.message; fb.zeit = 0; }
   zeichne();
@@ -519,7 +537,7 @@ async function schreibeAngebot(b) {
       }
       const nr = await zugang.angebot(kunde, positionen, inTagen(30));
       d.close();
-      await sichern(b.id, t => n.protokolliere(n.setze(t, 'angebotswert', String(betrag)), `Angebot ${nr} über ${euro(betrag)} erstellt`, heute()), `Angebot ${nr}`, { fertig: `Angebot ${nr} erstellt` });
+      await sichern(b.id, t => n.merkeLeistungen(n.protokolliere(n.setze(t, 'angebotswert', String(betrag)), `Angebot ${nr} über ${euro(betrag)} erstellt`, heute()), positionen.map(p => p.text), 'angeboten', heute()), `Angebot ${nr}`, { fertig: `Angebot ${nr} erstellt` });
       await abgleich(true);
     } catch (e) { if (d.open) hinweisIn(f, e.message); else melde(e.message, { schlecht: true }); }
     finally { knopf.disabled = false; }
@@ -567,6 +585,7 @@ function karte(b) {
       b.mobil && kontakt('smartphone', b.mobil, 'tel:' + b.mobil.replace(/[^\d+]/g, '')),
       b.whatsapp && kontakt('message-circle', 'WhatsApp', 'https://wa.me/' + n.international(b.whatsapp), extern),
       b.email && kontakt('mail', b.email, 'mailto:' + b.email),
+      b.email && kontakt('file-text', 'Mail-Entwurf in Gmail', `https://mail.google.com/mail/?authuser=${encodeURIComponent(konto.email())}#search/${encodeURIComponent('in:draft to:' + b.email)}`, extern),
       web && kontakt('globe', web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
       link(b.instagram) && kontakt('instagram', 'Instagram', b.instagram, extern),
       link(b.facebook) && kontakt('facebook', 'Facebook', b.facebook, extern),
@@ -580,6 +599,7 @@ function karte(b) {
     el('div', { className: 'lage' },
       wahl('status', 'Stufe', Object.entries(n.STATUS), b.status, k => sichern(b.id, t => n.setzeStatus(t, k, heute()), 'status')),
       wahl('potenzial', 'Potenzial', ['1', '2', '3', '4', '5'].map(i => [i, i]), b.potenzial, k => setzen('potenzial', k))),
+    b.fehler ? null : leistungen(b),
     el('div', { className: 'arbeit' },
       el('div', {},
         block('Aufgaben',

@@ -15,6 +15,24 @@ export const PHASEN = [
   { name: 'Automatisierung einrichten', stufen: ['kunde'], punkte: ['Terminbuchung eingerichtet', 'Anfrageformular mit automatischer Antwort eingerichtet', 'Terminerinnerungen eingerichtet', 'Alles einmal durchgetestet'] },
   { name: 'Planbare Anfragen', stufen: ['kunde'], punkte: ['Zugriff auf das Meta-Werbekonto', 'Messung der Anfragen getestet', 'Anzeigen freigegeben', 'Anzeigen gestartet', 'Erste Monatsabrechnung geschickt'] },
 ];
+// Was Dominik anbieten kann, in der Reihenfolge zum Nachverkaufen. Der Name steht in FastBill vor dem Doppelpunkt, daran erkennt das CRM die Leistung wieder.
+// „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
+export const LEISTUNGEN = [
+  { name: 'Neue Webseite', icon: 'globe', nutzen: 'Kunden verstehen das Angebot und fragen direkt an' },
+  { name: 'Betreuung', icon: 'repeat', nutzen: 'Die Webseite läuft, jeden Monat', nach: 'Neue Webseite' },
+  { name: 'Werbevideos', icon: 'clapperboard', nutzen: 'Kunden sehen, was der Betrieb kann' },
+  { name: 'Planbare Anfragen', icon: 'megaphone', nutzen: 'Start mit eigener Werbung in der Region' },
+  { name: 'Betreuung mit Anzeigen', icon: 'trending-up', nutzen: 'Die Werbung wird jeden Monat verbessert', nach: 'Planbare Anfragen' },
+  { name: 'Google-Profil', icon: 'map-pin', nutzen: 'Neue Kunden aus der Umgebung finden ihn leichter' },
+  { name: 'Online-Terminbuchung', icon: 'calendar-check', nutzen: 'Kunden buchen rund um die Uhr' },
+  { name: 'Automatische Anfragen', icon: 'message-circle', nutzen: 'Jede Anfrage wird sofort beantwortet' },
+];
+const ENTHAELT = {
+  'Komplettpaket': ['Neue Webseite', 'Online-Terminbuchung', 'Automatische Anfragen', 'Google-Profil'],
+  'Neukunden-Paket': ['Neue Webseite', 'Werbevideos', 'Planbare Anfragen', 'Google-Profil'],
+  'Betreuung mit Anzeigen': ['Betreuung', 'Betreuung mit Anzeigen'],
+};
+export const ANGEBOTEN = { '': 'Noch offen', angeboten: 'Angeboten', hat: 'Hat er schon', nein: 'Passt nicht' };
 const ZIELE = ['Anfragen kommen automatisch rein', 'Planbar neue Kunden jeden Monat', 'Terminkalender immer voll'];
 
 const fehler = (code, text) => Object.assign(new Error(text), { code });
@@ -64,6 +82,7 @@ export function lies(text) {
     befund: zeilen('Befund'), verbessern: zeilen('Was wir verbessern'), automatisieren: zeilen('Was wir automatisieren'), verlauf: zeilen('Kontaktverlauf'),
     aufgaben: finde('Aufgaben', /^- \[([ x])\] (?:(\d{4}-\d{2}-\d{2}) )?(.+)$/, m => ({ fertig: m[1] === 'x', datum: m[2] || '', text: m[3] })),
     einnahmen: finde('Einnahmen', /^- (\d{4}-\d{2}-\d{2}): (\d+(?:\.\d{1,2})?) €(?: (.*))?$/, m => ({ datum: m[1], betrag: Number(m[2]), text: m[3] || '' })),
+    leistungen: Object.fromEntries(finde('Leistungen', /^- (.+): (angeboten|hat|nein) (\d{4}-\d{2}-\d{2})$/, m => ({ name: m[1], stand: m[2], datum: m[3] })).map(l => [l.name, l])),
     leads: finde('Leads', /^- (\d{4}-\d{2}): (\d+) x (\d+(?:\.\d{1,2})?) €$/, m => ({ monat: m[1], anzahl: Number(m[2]), preis: Number(m[3]) })),
   };
 }
@@ -144,6 +163,20 @@ export function setzeLeads(text, monat, anzahl, preis) {
   const neu = `- ${monat}: ${anzahl} x ${Number(preis) || 0} €`;
   return alt ? ersetze(text, 'Leads', alt.zeile, neu) : anhaengen(text, 'Leads', neu);
 }
+export function setzeLeistung(text, name, stand, datum) {
+  if (!LEISTUNGEN.some(l => l.name === name) || !Object.hasOwn(ANGEBOTEN, stand)) throw fehler(400, 'Unbekannte Leistung.');
+  if (stand && !istDatum(datum)) throw fehler(400, 'Bitte ein gültiges Datum wählen.');
+  const alt = lies(text).leistungen[name], neu = stand ? `- ${name}: ${stand} ${datum}` : undefined;
+  return alt ? ersetze(text, 'Leistungen', alt.zeile, neu) : neu ? anhaengen(text, 'Leistungen', neu) : text;
+}
+// Positionen aus einem Angebot oder einer Rechnung eintragen, Pakete mit allem, was drin ist. Geht nur vorwärts: was er hat, wird nie wieder „angeboten“
+export function merkeLeistungen(text, positionen, stand, datum) {
+  const rang = ['nein', 'angeboten', 'hat'];
+  for (const name of new Set(positionen.map(p => glatt(p).split(':')[0].trim()).flatMap(p => ENTHAELT[p] || p)))
+    if (LEISTUNGEN.some(l => l.name === name) && rang.indexOf(stand) > rang.indexOf(lies(text).leistungen[name]?.stand)) text = setzeLeistung(text, name, stand, datum);
+  return text;
+}
+export const naechsteLeistung = b => LEISTUNGEN.find(l => !b.leistungen[l.name] && (!l.nach || b.leistungen[l.nach]?.stand === 'hat'));
 export function setzeStatus(text, status, heute) {
   let t = setze(text, 'status', status);
   const b = lies(t);
