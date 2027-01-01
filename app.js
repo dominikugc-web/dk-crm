@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=14';
-import { Speicher, dateiname } from './speicher.js?v=14';
-import * as konto from './konto.js?v=14';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=14';
+import * as n from './notiz.js?v=15';
+import { Speicher, dateiname } from './speicher.js?v=15';
+import * as konto from './konto.js?v=15';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=15';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -103,7 +103,7 @@ function zeichne() {
   $('betriebe').classList.toggle('offen', !!offen);
   for (const s of ['uebersicht', 'betriebe']) $('nav-' + s).setAttribute('aria-current', (seite === 'uebersicht') === (s === 'uebersicht') ? 'page' : 'false');
   document.title = seite === 'rechner' ? 'DK Visuals' : offen ? `${offen.name}, DK Visuals CRM` : 'DK Visuals CRM';
-  if (seite === 'uebersicht') uebersicht(); else if (seite === 'rechner') rechner(offen); else { liste(offen); karte(offen); }
+  if (seite === 'uebersicht') uebersicht(); else if (seite === 'rechner') rechner(id ? offen : { id: '', rechner: localStorage.getItem(RECHNER_HIER) || '' }); else { liste(offen); karte(offen); }
 }
 
 /* ---------- Übersicht ---------- */
@@ -328,9 +328,11 @@ function punkte(zeilen) {
   return el('ul', { className: 'text' }, ...zeilen.map(z => el('li', {}, z.replace(/^\s*- /, '').replace(/^(\d{4}-\d{2}-\d{2}):/, (_, d) => datum(d) + ':'))));
 }
 /* ---------- Rechner fürs Kundengespräch ---------- */
+// Aus dem Menü geöffnet gehört er zu keinem Betrieb. Seine Zahlen bleiben dann auf diesem Gerät
+const RECHNER_HIER = 'dk-crm-rechner';
 function rechner(b) {
   if (!b) return tausche($('rechner'), '', el('p', { className: 'nichts' }, 'Diesen Betrieb gibt es nicht mehr. ', el('a', { href: '#/betriebe' }, 'Alle Betriebe')));
-  const w = n.rechnerWerte(b, betriebe.find(x => x.rechner)), ausgabe = el('div', { className: 'ergebnis' }), stand = el('output', { className: 'stand' });
+  const w = n.rechnerWerte(b, betriebe.find(x => x.rechner) || { rechner: localStorage.getItem(RECHNER_HIER) }), ausgabe = el('div', { className: 'ergebnis' }), stand = el('output', { className: 'stand' });
   const lies = f => Object.fromEntries(Object.keys(n.RECHNER).map(k => [k, Math.max(0, Number(f[k].value) || 0)]));
   // Schieben oder eintippen: gespeichert wird die Zahl, der Regler folgt ihr
   const regler = (name, titel, einheit, max, step) => el('div', { className: 'regler ' + name },
@@ -345,7 +347,7 @@ function rechner(b) {
     stand.hidden = !r.gewinn || !r.kosten; stand.classList.toggle('minus', r.jahr1 < 0);
     stand.replaceChildren(r.jahr1 < 0 ? 'Im ersten Jahr fehlen' : 'Übrig im ersten Jahr', el('b', {}, euro(Math.abs(Math.round(r.jahr1)))));
   };
-  const form = el('form', { className: 'rechnung', oninput: neu, onsubmit: e => { e.preventDefault(); const t = n.rechnerText(lies(form)); sichern(b.id, s => n.setze(s, 'rechner', t), 'rechner', { fertig: 'Zahlen gespeichert' }); } },
+  const form = el('form', { className: 'rechnung', oninput: neu, onsubmit: e => { e.preventDefault(); const t = n.rechnerText(lies(form)); if (!b.id) { localStorage.setItem(RECHNER_HIER, t); return melde('Auf diesem Gerät gespeichert'); } sichern(b.id, s => n.setze(s, 'rechner', t), 'rechner', { fertig: 'Zahlen gespeichert' }); } },
     el('div', { className: 'eingaben' },
       el('fieldset', { className: 'feldkarte' }, el('legend', {}, 'Ihr Betrieb'),
         regler('auftrag', 'Ein Auftrag bringt im Schnitt', '€', 20000, 50), regler('anteil', 'Davon bleibt Ihnen nach allen Kosten', '%', 100, 1)),
@@ -353,9 +355,9 @@ function rechner(b) {
         regler('einmalig', 'Einmalig', '€', 15000, 50), regler('monatlich', 'Betreuung im Monat', '€', 1500, 10), regler('werbung', 'Werbebudget im Monat', '€', 2000, 50))),
     el('div', { className: 'feldkarte' }, regler('mehr', 'Zusätzliche Aufträge im Monat', '', 10, .5), ausgabe),
     el('button', { className: 'knopf leise' }, 'Zahlen speichern'), stand);
-  tausche($('rechner'), b.id,
-    el('a', { href: zuBetrieb(b.id), className: 'zurueck' }, zeichen('chevron-left'), 'Zurück'),
-    el('header', {}, el('h1', { tabIndex: -1 }, 'Rechnet sich das für Ihren Betrieb?'), el('p', {}, b.name)),
+  tausche($('rechner'), b.id || 'menue',
+    el('a', { href: b.id ? zuBetrieb(b.id) : '#/', className: 'zurueck' }, zeichen('chevron-left'), 'Zurück'),
+    el('header', {}, el('h1', { tabIndex: -1 }, 'Rechnet sich das für Ihren Betrieb?'), el('p', {}, b.name || 'Mit Ihren eigenen Zahlen')),
     form,
     el('p', { className: 'nichts' }, 'Ein Rechenbeispiel mit Ihren eigenen Angaben, keine Zusage. Wie viele Aufträge dazukommen, zeigt erst die Messung. Alle Beträge ohne Mehrwertsteuer.'));
   neu(); // erst jetzt, tausche() hat angefangene Eingaben zurückgeholt
@@ -589,7 +591,7 @@ addEventListener('hashchange', ev => {
   if (schmal && id && ev.oldURL.endsWith('#/betriebe')) listenHoehe = scrollY;
   zeichne();
   if (schmal || !id || weg().seite === 'rechner') scrollTo(0, schmal && vorher && weg().seite === 'betriebe' ? listenHoehe : 0); else $('karte').scrollTop = 0;
-  if (id && weg().seite === 'rechner') $('rechner').querySelector('h1')?.focus({ preventScroll: true });
+  if (weg().seite === 'rechner') $('rechner').querySelector('h1')?.focus({ preventScroll: true });
   else if (id && schmal) $('karte').querySelector('h2')?.focus({ preventScroll: true });
 });
 $('nav-betriebe').onclick = () => { filter = ''; $('suche').value = ''; if (weg().seite === 'betriebe') zeichne(); };

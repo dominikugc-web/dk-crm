@@ -7,7 +7,7 @@ Angebote und Rechnungsentwürfe gehen direkt vom Browser an FastBill (`fastbill.
 
 Prüfen: `npm test`
 
-Adressen: `#/` Übersicht, `#/betriebe`, `#/betrieb/<Datei>`, `#/rechner/<Datei>` (fürs Kundengespräch, ohne Menü). Das Format der Notizen steht in `notiz.js`, die Monatsziele in `ziele.json` im Datenrepo.
+Adressen: `#/` Übersicht, `#/betriebe`, `#/betrieb/<Datei>`, `#/rechner` und `#/rechner/<Datei>` (fürs Kundengespräch, ohne Menü). Das Format der Notizen steht in `notiz.js`, die Monatsziele in `ziele.json` im Datenrepo.
 
 Nach Änderungen an einer `.js`-Datei oder `style.css` die Nummer hinter `?v=` in `index.html`, `app.js` und `speicher.js` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.
 
