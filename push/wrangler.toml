@@ -1,0 +1,8 @@
+name = "dk-visuals-melden"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "594ce68654204ad5900dd6f40ca48d44"

@@ -12,3 +12,5 @@ Adressen: `#/` Übersicht, `#/betriebe`, `#/betrieb/<Datei>`. Das Format der Not
 Nach Änderungen an einer `.js`-Datei oder `style.css` die Nummer hinter `?v=` in `index.html`, `app.js` und `speicher.js` erhöhen, sonst zeigen Browser bis zu 10 Minuten die alte Fassung.
 
 Anfragen vom Formular auf der DK-Visuals-Webseite landen in Firestore unter `anfragen/`: einschicken darf jeder, lesen und löschen nur Dominik. „Als Betrieb übernehmen“ macht daraus eine Datei im Datenrepo und löscht den Eintrag.
+
+Meldung aufs Handy bei neuen Anfragen: `push/` (Cloudflare Worker `dk-visuals-melden`) und `sw.js`. Die Webseite stößt ihn nach dem Absenden ohne Inhalte an. Hochladen mit `bash push/einrichten.sh`, der geheime Schlüssel liegt in `push/.dev.vars` (nicht im Repo) und bei Cloudflare.

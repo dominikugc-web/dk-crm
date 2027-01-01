@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=12';
-import { Speicher, dateiname } from './speicher.js?v=12';
-import * as konto from './konto.js?v=12';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=12';
+import * as n from './notiz.js?v=13';
+import { Speicher, dateiname } from './speicher.js?v=13';
+import * as konto from './konto.js?v=13';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=13';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -138,7 +138,7 @@ function uebersicht() {
       el('div', {}, el('h1', {}, `${std < 11 && std > 3 ? 'Guten Morgen' : std < 18 && std > 3 ? 'Guten Tag' : 'Guten Abend'}, Dominik`),
         el('p', {}, `${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. ${anfragen.length ? mehrzahl(anfragen.length, 'neue Anfrage', 'neue Anfragen') + '. ' : ''}${faellig.length ? mehrzahl(faellig.length, 'Aufgabe ist', 'Aufgaben sind') + ' fällig.' : 'Heute ist nichts fällig.'}`)),
       el('button', { type: 'button', className: 'knopf mit-bild nur-pc', onclick: anlegen }, zeichen('plus'), 'Betrieb anlegen')),
-    neueAnfragen(),
+    neueAnfragen(), meldeHinweis(),
     el('div', { className: 'kacheln' },
       kachel('euro', `Einnahmen im ${kurz}`, euro(e.summe), [ziel ? `von ${euro(ziel)}` : 'kein Ziel gesetzt', vor ? el('span', { className: diff < 0 ? 'minus' : 'plus' }, `${diff < 0 ? '−' : '+'}${euro(Math.abs(diff))} zum Vormonat`) : ''], ziel ? { extra: balken(e.summe / ziel, `${Math.round(e.summe / ziel * 100)} Prozent des Ziels`) } : {}),
       kachel('trending-up', `Einnahmen ${jahr}`, euro(imJahr), monat.endsWith('-01') ? 'nur Januar' : `Januar bis ${kurz}`),
@@ -179,6 +179,25 @@ async function uebernimm(a) {
 }
 function verwirf(a) {
   frage(`Anfrage von ${a.betrieb} löschen?`, 'Die Anfrage ist danach endgültig weg.', () => speichere(async () => { await konto.loescheAnfrage(a.id); anfragen = anfragen.filter(x => x.id !== a.id); }, { fertig: 'Anfrage gelöscht' }));
+}
+
+/* ---------- Meldung aufs Handy bei neuen Anfragen ---------- */
+const PUSH_KEY = 'BOu1bdZ9nV-wJfRYVEYRPb9F8I6spsdJ84Nol7hixg3dP1Kha6nJy2JFMDkb1wiYZ9VtzL_3bYOdpfw8NY56CNc'; // öffentlicher Teil, der geheime liegt bei Cloudflare
+function meldeHinweis() {
+  if (!matchMedia('(pointer: coarse)').matches) return null;
+  if (self.Notification && self.PushManager) return Notification.permission === 'default' ? el('div', { className: 'feldkarte melden' }, el('p', {}, 'Soll dein Handy sich melden, wenn eine neue Anfrage kommt?'), el('button', { type: 'button', className: 'knopf', onclick: () => meldungenAn(false) }, 'Meldungen einschalten')) : null;
+  return navigator.standalone === false ? el('div', { className: 'feldkarte melden' }, el('p', {}, 'Dein iPhone meldet neue Anfragen nur, wenn das CRM auf dem Home-Bildschirm liegt: in Safari auf Teilen tippen, dann auf „Zum Home-Bildschirm“. Öffne es danach von dort und melde dich einmal an.')) : null;
+}
+async function meldungenAn(leise) {
+  if (!leise && await Notification.requestPermission() !== 'granted') { zeichne(); return melde('Meldungen sind nicht erlaubt. Du kannst sie in den Einstellungen deines Handys einschalten.', { schlecht: true }); }
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    const { pushManager: pm } = await navigator.serviceWorker.ready;
+    const sub = await pm.getSubscription() || await pm.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(PUSH_KEY.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+    await konto.merkeGeraet(sub.toJSON(), !leise);
+    if (!leise) melde('Meldungen sind an');
+  } catch { if (!leise) melde('Das hat noch nicht geklappt. Beim nächsten Öffnen versucht es das CRM noch einmal.', { schlecht: true }); }
+  if (!leise) zeichne();
 }
 
 const rund = max => { const r = Math.max(max, 1000) / 4, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 2.5, 5, 10].find(f => f * p >= r) * p * 4; };
@@ -563,6 +582,7 @@ async function oeffneCrm(schluessel) {
   await laden();
   zeige('crm');
   ladeAnfragen(); ladeFastbill();
+  if (self.Notification?.permission === 'granted') meldungenAn(true);
 }
 async function einsteigen() {
   const schluessel = (await konto.ladeZugang('github'))?.schluessel;

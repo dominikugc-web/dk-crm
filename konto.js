@@ -2,6 +2,7 @@
 // API ist eine öffentliche Projektkennung, kein Geheimnis. Den Schutz machen Passwort und Datenbankregeln.
 const API = 'AIzaSyD4WdZhbV2fqa2zEoK7xXLxBcSz4-OJgSA';
 const DOKUMENTE = 'https://firestore.googleapis.com/v1/projects/dk-visuals-crm/databases/(default)/documents/';
+const MELDEN = 'https://dk-visuals-melden.stempeluhr.workers.dev/';
 const MERKER = 'dk-crm-sitzung';
 const fehler = (code, text) => Object.assign(new Error(text), { code });
 
@@ -71,4 +72,10 @@ export async function ladeAnfragen() {
 export async function loescheAnfrage(id) {
   await fortsetzen();
   await ruf(DOKUMENTE + 'anfragen/' + encodeURIComponent(id), { method: 'DELETE', headers: kopf() });
+}
+
+// Dieses Gerät für Meldungen bei neuen Anfragen merken (Dienst in push/). neu: gleich eine Probemeldung schicken
+export async function merkeGeraet(sub, neu) {
+  await fortsetzen();
+  await ruf(MELDEN + 'anmelden', { method: 'POST', headers: { ...kopf(), 'Content-Type': 'application/json' }, body: JSON.stringify({ sub, neu }) });
 }

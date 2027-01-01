@@ -71,6 +71,7 @@ summary small { margin-left: 10px; font-weight: 400; font-size: 14px; color: var
 .gruss { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 h1 { font-size: 26px; letter-spacing: -.01em; } .gruss p { margin: 2px 0 0; color: var(--leise); }
 h2 { font-size: 18px; } .feldkarte h3 { font-size: 15px; }
+.melden { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; } .melden p { margin: 0; flex: 1 1 240px; }
 .anfragen { grid-column: 1 / -1; } section.anfragen { border-color: #4a5bc4; background: linear-gradient(100deg, #345ff03d, #7c3aed3d), var(--blatt); }
 .anfragen ul { list-style: none; margin: 0; padding: 0; } .anfragen li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid #33408a; } .anfragen li:last-child { padding-bottom: 0; } .anfragen li p { margin: 0; }
 .anfragen strong { display: block; font-size: 18px; overflow-wrap: anywhere; } .anfragen small { color: var(--leise); font-size: 14px; } .anfragen .wege { display: flex; flex-wrap: wrap; gap: 0 20px; } .anfragen .wege a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
