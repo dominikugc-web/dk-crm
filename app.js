@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=16';
-import { Speicher, dateiname } from './speicher.js?v=16';
-import * as konto from './konto.js?v=16';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=16';
+import * as n from './notiz.js?v=17';
+import { Speicher, dateiname } from './speicher.js?v=17';
+import * as konto from './konto.js?v=17';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=17';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -328,6 +328,27 @@ function punkte(zeilen) {
   return el('ul', { className: 'text' }, ...zeilen.map(z => el('li', {}, z.replace(/^\s*- /, '').replace(/^(\d{4}-\d{2}-\d{2}):/, (_, d) => datum(d) + ':'))));
 }
 /* ---------- Rechner fürs Kundengespräch ---------- */
+// Safari am iPhone bewegt einen Regler nur, wenn man genau den Knopf trifft. Hier greift die ganze Zeile.
+// Ein Wisch nach oben oder unten scrollt weiter die Seite und ändert nichts. Tastatur und Vorlesen bleiben beim Regler selbst
+function greifbar(regler) {
+  const knopf = 30; // wie --knopf in style.css
+  let zug = null;
+  const setze = wert => { const alt = regler.value; regler.value = wert; if (regler.value !== alt) regler.dispatchEvent(new Event('input', { bubbles: true })); };
+  const folge = e => { const r = regler.getBoundingClientRect(); setze((e.clientX - zug.daneben - r.left - knopf / 2) / (r.width - knopf) * regler.max); };
+  return el('div', { className: 'griff',
+    onmousedown: e => e.preventDefault(),
+    onpointerdown: e => {
+      if (zug || e.button) return;
+      const r = regler.getBoundingClientRect(), d = e.clientX - (r.left + knopf / 2 + regler.value / regler.max * (r.width - knopf));
+      zug = { id: e.pointerId, x: e.clientX, vorher: regler.value, daneben: Math.abs(d) < knopf ? d : 0, los: e.pointerType === 'mouse' };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      if (zug.los) regler.focus({ preventScroll: true }); else document.activeElement?.blur(); // am Handy geht so die Tastatur zu, ohne Rahmen um den Regler
+      if (zug.los) folge(e);
+    },
+    onpointermove: e => { if (e.pointerId !== zug?.id) return; zug.los ||= Math.abs(e.clientX - zug.x) > 3; if (zug.los) folge(e); },
+    onpointerup: e => { if (e.pointerId === zug?.id) { folge(e); zug = null; } },
+    onpointercancel: e => { if (e.pointerId === zug?.id) { setze(zug.vorher); zug = null; } } }, regler);
+}
 // Aus dem Menü geöffnet gehört er zu keinem Betrieb. Seine Zahlen bleiben dann auf diesem Gerät
 const RECHNER_HIER = 'dk-crm-rechner';
 function rechner(b) {
@@ -337,12 +358,12 @@ function rechner(b) {
   // Schieben oder eintippen: gespeichert wird die Zahl, der Regler folgt ihr
   const regler = (name, titel, einheit, max, step) => el('div', { className: 'regler ' + name },
     el('label', {}, el('span', {}, titel), el('span', { className: 'wert' }, el('input', { name, type: 'number', min: 0, max: 9999999, step: 'any', inputMode: 'decimal', autocomplete: 'off', defaultValue: w[name], 'data-k': 'r' + name, onfocus: e => e.target.select() }), einheit)),
-    el('input', { type: 'range', min: 0, max, step, 'aria-label': titel, 'data-zu': name, oninput: e => { form[name].value = e.target.value; } }));
+    greifbar(el('input', { type: 'range', min: 0, max, step, 'aria-label': titel, 'data-zu': name, oninput: e => { form[name].value = e.target.value; } })));
   const neu = e => {
     const x = lies(form), r = n.rechne(x);
     // Dieser Regler reicht immer deutlich über den Punkt hinaus, ab dem es sich rechnet, auch wenn ein Kunde wenig bringt
     form.querySelector('[data-zu=mehr]').max = Math.max(10, Math.ceil(r.noetig / 12 * 3));
-    for (const i of form.querySelectorAll('[data-zu]')) if (i !== e?.target) i.value = x[i.dataset.zu];
+    for (const i of form.querySelectorAll('[data-zu]')) { if (i !== e?.target) i.value = x[i.dataset.zu]; i.style.setProperty('--stand', i.value / i.max); }
     ausgabe.replaceChildren(...ergebnis(x, r));
     stand.hidden = !r.gewinn; stand.replaceChildren(...uebrig(r));
   };
