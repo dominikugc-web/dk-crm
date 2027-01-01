@@ -1,5 +1,5 @@
 // Betriebe im privaten GitHub-Repo lesen und schreiben. Jede Änderung ist dort ein eigener Stand und lässt sich zurückholen.
-import { neueNotiz } from './notiz.js?v=18';
+import { neueNotiz } from './notiz.js?v=19';
 
 const REPO = 'dominikugc-web/dk-crm-daten', ZWEIG = 'main', ORDNER = 'betriebe';
 const fehler = (code, text) => Object.assign(new Error(text), { code });

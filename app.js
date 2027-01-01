@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=18';
-import { Speicher, dateiname } from './speicher.js?v=18';
-import * as konto from './konto.js?v=18';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=18';
+import * as n from './notiz.js?v=19';
+import { Speicher, dateiname } from './speicher.js?v=19';
+import * as konto from './konto.js?v=19';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=19';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -570,7 +570,11 @@ function karte(b) {
       web && kontakt('globe', web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
       link(b.instagram) && kontakt('instagram', 'Instagram', b.instagram, extern),
       link(b.facebook) && kontakt('facebook', 'Facebook', b.facebook, extern),
-      b.adresse && kontakt('map-pin', b.adresse, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.name + ', ' + b.adresse), extern),
+      b.adresse && [
+        el('button', { type: 'button', popovertarget: 'karten' }, zeichen('map-pin'), el('span', {}, b.adresse)),
+        el('div', { id: 'karten', popover: 'auto', role: 'group', 'aria-label': 'Adresse öffnen in', onclick: e => e.target.closest('a') && e.currentTarget.hidePopover() },
+          kontakt('map-pin', 'Google Maps', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.name + ', ' + b.adresse), extern),
+          kontakt('map-pin', 'Apple Karten', 'https://maps.apple.com/?address=' + encodeURIComponent(b.adresse) + '&q=' + encodeURIComponent(b.name), extern))],
       b.fehler ? null : kontakt('calculator', 'Rechner fürs Gespräch', zuRechner(b.id)),
       b.weitere_kontakte && el('p', {}, b.weitere_kontakte)),
     el('div', { className: 'lage' },
