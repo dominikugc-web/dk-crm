@@ -12,8 +12,8 @@
 <link rel="icon" href="icon.png?v=2">
 <link rel="apple-touch-icon" href="icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=13">
-<script type="module" src="app.js?v=13"></script>
+<link rel="stylesheet" href="style.css?v=14">
+<script type="module" src="app.js?v=14"></script>
 </head>
 <body class="gesperrt">
 <section class="anmeldung" id="anmeldung" hidden>
@@ -73,6 +73,7 @@
   </div>
   <article class="karte" id="karte"></article>
 </main>
+<main id="rechner" hidden></main>
 <div id="meldung" role="status" hidden><span></span><button type="button" hidden>Rückgängig</button></div>
 <dialog id="anlegen" aria-labelledby="anlegen-titel">
   <form class="form" id="anlegen-form">
@@ -110,6 +111,7 @@
 <svg class="zeichen" aria-hidden="true">
 <defs><linearGradient id="verlauf" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0"><stop stop-color="#3f7cf5"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
 <linearGradient id="schein" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6d5cf6" stop-opacity=".45"/><stop offset="1" stop-color="#3f7cf5" stop-opacity="0"/></linearGradient></defs>
+<symbol id="i-calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M8 6h8" /> <path d="M16 14v4" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" /></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
 <symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol>
 <symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12" /> <path d="M4 14h9" /> <path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2" /></symbol>

@@ -15,6 +15,18 @@ test('Sonderzeichen überleben Speichern und Lesen', () => {
   assert.equal(n.lies(n.setze(N, 'ansprechperson', s)).ansprechperson, s);
   assert.equal(n.lies(n.setze(N, 'ort', 'A\n---\nstatus: kunde')).status, 'gefunden');
 });
+test('Rechner: Werte speichern und rechnen', () => {
+  const w = { einmalig: 3000, monatlich: 200, werbung: 200, auftrag: 4000, anteil: 25, mehr: 1.5 };
+  const mit = n.lies(n.setze(N, 'rechner', n.rechnerText(w)));
+  assert.deepEqual(n.rechnerWerte(mit), w);
+  assert.deepEqual(n.rechnerWerte(n.lies(N)), n.RECHNER);
+  assert.deepEqual(n.rechnerWerte(n.lies(n.setze(N, 'angebotswert', '2000')), mit), { ...n.RECHNER, einmalig: 2000, monatlich: 200, werbung: 200 }); // Preise ja, Zahlen des anderen Kunden nie
+  const r = n.rechne(w);
+  assert.deepEqual([r.gewinn, r.kosten, r.noetig, r.umsatz, r.plus, r.jahr1, r.jahr2, r.bezahltNach], [1000, 7800, 8, 72000, 18000, 10200, 13200, 3]);
+  assert.deepEqual(r.monate[11], { verdient: 18000, gezahlt: 7800 });
+  const wenig = n.rechne({ ...w, mehr: .4 }), leer = n.rechne(n.RECHNER);
+  assert.deepEqual([wenig.jahr1, wenig.jahr2, wenig.bezahltNach, leer.noetig, leer.bezahltNach], [-3000, 0, 0, 0, 0]);
+});
 test('Ungültige Werte werden abgelehnt', () => {
   for (const [f, w] of [['status', 'x'], ['status', 'toString'], ['potenzial', '9'], ['betreuung_ab', '2027-02-30'], ['betreuung', '-5'], ['tags', 'x']])
     assert.throws(() => n.setze(N, f, w));

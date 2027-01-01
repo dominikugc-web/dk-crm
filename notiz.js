@@ -3,7 +3,7 @@ export const STATUS = { gefunden: 'Gefunden', kontaktiert: 'Kontaktiert', angebo
 const FRUEHER = { angefragt: 'kontaktiert', 'gespräch': 'kontaktiert', onboarding: 'kunde' };
 const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreuung', 'lead_preis'];
 export const FELDER = ['status', 'phase', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'email', 'webseite',
-  'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht'];
+  'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht', 'rechner'];
 // Der Weg eines Betriebs. Jede Phase hat ihre eigene Checkliste und gehört zu einer oder zwei Stufen
 export const PHASEN = [
   { name: 'Plan festlegen', stufen: ['gefunden'], punkte: ['Betrieb und Webseite angesehen', 'Festgelegt, was wir verbessern', 'Festgelegt, was wir automatisieren', 'Weg zu planbaren Anfragen festgelegt'] },
@@ -182,6 +182,26 @@ export function einnahmenIm(betriebe, monat) {
     s.betreuung += betreutIm(b, monat);
   }
   return { ...s, summe: s.umsetzung + s.betreuung + s.leads };
+}
+
+// Rechner für das Kundengespräch. Die Werte stehen als „einmalig=… monatlich=… “ in einem Feld der Notiz.
+// Hier keine echten Preise eintragen, dieses Repo ist öffentlich
+export const RECHNER = { einmalig: 0, monatlich: 0, werbung: 0, auftrag: 0, anteil: 30, mehr: 1 };
+export const rechnerText = w => Object.keys(RECHNER).map(k => `${k}=${Math.max(0, Number(w[k]) || 0)}`).join(' ');
+const rechnerAus = b => Object.fromEntries([...(b?.rechner || '').matchAll(/([a-z]+)=(\d+(?:\.\d+)?)/g)].filter(m => Object.hasOwn(RECHNER, m[1])).map(m => [m[1], Number(m[2])]));
+// Ohne eigene Zahlen gelten die Preise aus dem Vorbild, einem anderen Betrieb mit gespeichertem Rechner
+export function rechnerWerte(b, vorbild) {
+  const { einmalig = 0, monatlich = 0, werbung = 0 } = rechnerAus(vorbild);
+  return { ...RECHNER, einmalig: Number(b.angebotswert) || einmalig, monatlich: Number(b.betreuung) || monatlich, werbung, ...rechnerAus(b) };
+}
+export function rechne({ einmalig, monatlich, werbung, auftrag, anteil, mehr }) {
+  const gewinn = Math.round(auftrag * anteil) / 100, laufend = monatlich + werbung, kosten = einmalig + 12 * laufend, imMonat = mehr * gewinn;
+  return {
+    gewinn, kosten, umsatz: 12 * mehr * auftrag, plus: 12 * imMonat, jahr1: 12 * imMonat - kosten, jahr2: 12 * (imMonat - laufend),
+    noetig: gewinn ? Math.ceil(kosten / gewinn) : 0, // zusätzliche Aufträge, bis das erste Jahr bezahlt ist
+    bezahltNach: imMonat > laufend ? Math.max(1, Math.ceil(einmalig / (imMonat - laufend))) : 0, // Monate, 0 heißt nie
+    monate: Array.from({ length: 12 }, (_, i) => ({ verdient: (i + 1) * imMonat, gezahlt: einmalig + (i + 1) * laufend })),
+  };
 }
 
 export const neueNotiz = name => `---\ntags: [crm, dk-visuals]\n${FELDER.map(f =>

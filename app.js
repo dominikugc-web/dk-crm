@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=13';
-import { Speicher, dateiname } from './speicher.js?v=13';
-import * as konto from './konto.js?v=13';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=13';
+import * as n from './notiz.js?v=14';
+import { Speicher, dateiname } from './speicher.js?v=14';
+import * as konto from './konto.js?v=14';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=14';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -90,19 +90,20 @@ function tausche(ziel, schluessel, ...kinder) {
 
 function weg() {
   const [, seite = '', id = ''] = location.hash.split('/');
-  if (seite === 'betrieb') { try { return { seite, id: decodeURIComponent(id) }; } catch { return { seite: 'betriebe' }; } }
+  if (seite === 'betrieb' || seite === 'rechner') { try { return { seite, id: decodeURIComponent(id) }; } catch { return { seite: 'betriebe' }; } }
   return { seite: seite === 'betriebe' ? seite : 'uebersicht' };
 }
-const zuBetrieb = id => '#/betrieb/' + encodeURIComponent(id);
+const zuBetrieb = id => '#/betrieb/' + encodeURIComponent(id), zuRechner = id => '#/rechner/' + encodeURIComponent(id);
 
 function zeichne() {
   if (!monat) return; // noch nichts geladen
   const { seite, id } = weg(), offen = betriebe.find(b => b.id === id);
-  $('uebersicht').hidden = seite !== 'uebersicht'; $('betriebe').hidden = seite === 'uebersicht';
+  $('uebersicht').hidden = seite !== 'uebersicht'; $('betriebe').hidden = !seite.startsWith('betrieb'); $('rechner').hidden = seite !== 'rechner';
+  document.body.classList.toggle('vorfuehren', seite === 'rechner'); // ohne Menü, der Kunde sieht mit
   $('betriebe').classList.toggle('offen', !!offen);
   for (const s of ['uebersicht', 'betriebe']) $('nav-' + s).setAttribute('aria-current', (seite === 'uebersicht') === (s === 'uebersicht') ? 'page' : 'false');
-  document.title = offen ? `${offen.name}, DK Visuals CRM` : 'DK Visuals CRM';
-  if (seite === 'uebersicht') uebersicht(); else { liste(offen); karte(offen); }
+  document.title = seite === 'rechner' ? 'DK Visuals' : offen ? `${offen.name}, DK Visuals CRM` : 'DK Visuals CRM';
+  if (seite === 'uebersicht') uebersicht(); else if (seite === 'rechner') rechner(offen); else { liste(offen); karte(offen); }
 }
 
 /* ---------- Übersicht ---------- */
@@ -326,6 +327,61 @@ function punkte(zeilen) {
   if (!zeilen.length) return el('p', { className: 'nichts' }, 'Noch nichts eingetragen.');
   return el('ul', { className: 'text' }, ...zeilen.map(z => el('li', {}, z.replace(/^\s*- /, '').replace(/^(\d{4}-\d{2}-\d{2}):/, (_, d) => datum(d) + ':'))));
 }
+/* ---------- Rechner fürs Kundengespräch ---------- */
+function rechner(b) {
+  if (!b) return tausche($('rechner'), '', el('p', { className: 'nichts' }, 'Diesen Betrieb gibt es nicht mehr. ', el('a', { href: '#/betriebe' }, 'Alle Betriebe')));
+  const w = n.rechnerWerte(b, betriebe.find(x => x.rechner)), ausgabe = el('div', { className: 'ergebnis' }), stand = el('output', { className: 'stand' });
+  const lies = f => Object.fromEntries(Object.keys(n.RECHNER).map(k => [k, Math.max(0, Number(f[k].value) || 0)]));
+  // Schieben oder eintippen: gespeichert wird die Zahl, der Regler folgt ihr
+  const regler = (name, titel, einheit, max, step) => el('div', { className: 'regler ' + name },
+    el('label', {}, el('span', {}, titel), el('span', { className: 'wert' }, el('input', { name, type: 'number', min: 0, max: 9999999, step: 'any', inputMode: 'decimal', autocomplete: 'off', defaultValue: w[name], 'data-k': 'r' + name, onfocus: e => e.target.select() }), einheit)),
+    el('input', { type: 'range', min: 0, max, step, 'aria-label': titel, 'data-zu': name, oninput: e => { form[name].value = e.target.value; } }));
+  const neu = e => {
+    const x = lies(form), r = n.rechne(x);
+    // Dieser Regler reicht immer deutlich über den Punkt hinaus, ab dem es sich rechnet, auch bei kleinen Aufträgen
+    form.querySelector('[data-zu=mehr]').max = Math.max(10, Math.ceil(r.noetig / 12 * 3));
+    for (const i of form.querySelectorAll('[data-zu]')) if (i !== e?.target) i.value = x[i.dataset.zu];
+    ausgabe.replaceChildren(...ergebnis(x, r));
+    stand.hidden = !r.gewinn || !r.kosten; stand.classList.toggle('minus', r.jahr1 < 0);
+    stand.replaceChildren(r.jahr1 < 0 ? 'Im ersten Jahr fehlen' : 'Übrig im ersten Jahr', el('b', {}, euro(Math.abs(Math.round(r.jahr1)))));
+  };
+  const form = el('form', { className: 'rechnung', oninput: neu, onsubmit: e => { e.preventDefault(); const t = n.rechnerText(lies(form)); sichern(b.id, s => n.setze(s, 'rechner', t), 'rechner', { fertig: 'Zahlen gespeichert' }); } },
+    el('div', { className: 'eingaben' },
+      el('fieldset', { className: 'feldkarte' }, el('legend', {}, 'Ihr Betrieb'),
+        regler('auftrag', 'Ein Auftrag bringt im Schnitt', '€', 20000, 50), regler('anteil', 'Davon bleibt Ihnen nach allen Kosten', '%', 100, 1)),
+      el('fieldset', { className: 'feldkarte' }, el('legend', {}, 'Ihre Investition'),
+        regler('einmalig', 'Einmalig', '€', 15000, 50), regler('monatlich', 'Betreuung im Monat', '€', 1500, 10), regler('werbung', 'Werbebudget im Monat', '€', 2000, 50))),
+    el('div', { className: 'feldkarte' }, regler('mehr', 'Zusätzliche Aufträge im Monat', '', 10, .5), ausgabe),
+    el('button', { className: 'knopf leise' }, 'Zahlen speichern'), stand);
+  tausche($('rechner'), b.id,
+    el('a', { href: zuBetrieb(b.id), className: 'zurueck' }, zeichen('chevron-left'), 'Zurück'),
+    el('header', {}, el('h1', { tabIndex: -1 }, 'Rechnet sich das für Ihren Betrieb?'), el('p', {}, b.name)),
+    form,
+    el('p', { className: 'nichts' }, 'Ein Rechenbeispiel mit Ihren eigenen Angaben, keine Zusage. Wie viele Aufträge dazukommen, zeigt erst die Messung. Alle Beträge ohne Mehrwertsteuer.'));
+  neu(); // erst jetzt, tausche() hat angefangene Eingaben zurückgeholt
+}
+function ergebnis(x, r) {
+  if (!r.gewinn || !r.kosten) return [el('p', { className: 'nichts' }, 'Schieben Sie die Regler auf Ihre Werte, dann sehen Sie hier das Ergebnis.')];
+  const ganz = v => euro(Math.round(v)), monate = m => mehrzahl(m, 'Monat', 'Monaten');
+  const posten = (t, wert, klasse = '') => el('div', { className: klasse }, el('dt', {}, t), el('dd', {}, wert));
+  const max = rund(Math.max(r.monate[11].verdient, r.monate[11].gezahlt)), y = v => 300 - v / max * 300;
+  const linie = k => svg('path', { d: r.monate.map((m, i) => `${i ? 'L' : 'M'}${i * 100 + 50} ${y(m[k])}`).join(''), class: 'linie ' + k, 'vector-effect': 'non-scaling-stroke' });
+  return [
+    el('p', { className: 'kern' }, el('strong', {}, mehrzahl(r.noetig, 'zusätzlicher Auftrag', 'zusätzliche Aufträge')), ` im ersten Jahr, dann ist alles bezahlt. Jeder weitere bringt Ihnen rund ${ganz(r.gewinn)}.`),
+    el('dl', {},
+      posten('Zusätzlicher Umsatz im ersten Jahr', ganz(r.umsatz)), posten('Davon bleibt Ihnen', ganz(r.plus)), posten('Ihre Investition im ersten Jahr', ganz(r.kosten)),
+      posten(r.jahr1 < 0 ? 'Im ersten Jahr fehlen noch' : 'Übrig im ersten Jahr', ganz(Math.abs(r.jahr1)), 'strich ' + (r.jahr1 < 0 ? 'minus' : 'plus')),
+      posten(r.jahr2 < 0 ? 'Ab dem zweiten Jahr fehlen' : 'Übrig ab dem zweiten Jahr', `${ganz(Math.abs(r.jahr2))} im Jahr`, r.jahr2 < 0 ? 'minus' : 'plus')),
+    el('p', {}, r.bezahltNach ? `Bei ${x.mehr.toLocaleString('de-DE')} ${x.mehr === 1 ? 'zusätzlichen Auftrag' : 'zusätzlichen Aufträgen'} im Monat ist nach ${monate(r.bezahltNach)} alles bezahlt.` : 'Mit so wenigen zusätzlichen Aufträgen trägt es sich noch nicht.'),
+    el('div', { className: 'legende' }, el('span', {}, el('i', { className: 'verdient' }), 'Was Ihnen zusätzlich bleibt'), el('span', {}, el('i', { className: 'gezahlt' }), 'Was Sie gezahlt haben')),
+    el('div', { className: 'diagramm' }, el('div', { className: 'skala', 'aria-hidden': 'true' }, ...[4, 3, 2, 1, 0].map(i => el('span', {}, euro(max / 4 * i)))),
+      el('div', { className: 'plot' }, svg('svg', { viewBox: '0 0 1200 300', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, linie('gezahlt'), linie('verdient')),
+        el('div', { className: 'monate' }, ...r.monate.map((m, i) => el('button', { type: 'button', 'aria-label': `Nach ${monate(i + 1)}: ${ganz(m.verdient)} zusätzlich geblieben, ${ganz(m.gezahlt)} gezahlt` },
+          el('span', { className: 'tipp' + (i > 5 ? ' links' : '') }, el('b', {}, `Nach ${monate(i + 1)}`), el('span', {}, `Bleibt zusätzlich ${ganz(m.verdient)}`), el('span', {}, `Gezahlt ${ganz(m.gezahlt)}`)), el('span', { className: 'monatname' }, i + 1)))))),
+    el('p', { className: 'nichts achse' }, 'Monate seit dem Start'),
+  ];
+}
+
 const block = (titel, ...inhalt) => el('section', { className: 'feldkarte' }, el('h3', {}, titel), ...inhalt);
 const entferner = (b, titel, zeile, name, gruppe) => el('button', { type: 'button', className: 'rund', 'aria-label': `${name} entfernen`, title: 'Entfernen', onclick: () => entfernen(b, titel, zeile, gruppe) }, zeichen('x'));
 
@@ -487,7 +543,8 @@ function karte(b) {
       b.telefon && kontakt('phone', b.telefon, 'tel:' + b.telefon.replace(/[^\d+]/g, '')),
       b.email && kontakt('mail', b.email, 'mailto:' + b.email),
       web && kontakt('globe', web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
-      b.adresse && kontakt('map-pin', b.adresse, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.name + ', ' + b.adresse), extern)),
+      b.adresse && kontakt('map-pin', b.adresse, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.name + ', ' + b.adresse), extern),
+      b.fehler ? null : kontakt('calculator', 'Rechner fürs Gespräch', zuRechner(b.id))),
     el('div', { className: 'lage' },
       wahl('status', 'Stufe', Object.entries(n.STATUS), b.status, k => sichern(b.id, t => n.setzeStatus(t, k, heute()), 'status')),
       wahl('potenzial', 'Potenzial', ['1', '2', '3', '4', '5'].map(i => [i, i]), b.potenzial, k => setzen('potenzial', k))),
@@ -531,8 +588,9 @@ addEventListener('hashchange', ev => {
   const schmal = innerWidth <= 900, id = weg().id, vorher = ev.oldURL.includes('#/betrieb/');
   if (schmal && id && ev.oldURL.endsWith('#/betriebe')) listenHoehe = scrollY;
   zeichne();
-  if (schmal || !id) scrollTo(0, schmal && vorher && weg().seite === 'betriebe' ? listenHoehe : 0); else $('karte').scrollTop = 0;
-  if (id && schmal) $('karte').querySelector('h2')?.focus({ preventScroll: true });
+  if (schmal || !id || weg().seite === 'rechner') scrollTo(0, schmal && vorher && weg().seite === 'betriebe' ? listenHoehe : 0); else $('karte').scrollTop = 0;
+  if (id && weg().seite === 'rechner') $('rechner').querySelector('h1')?.focus({ preventScroll: true });
+  else if (id && schmal) $('karte').querySelector('h2')?.focus({ preventScroll: true });
 });
 $('nav-betriebe').onclick = () => { filter = ''; $('suche').value = ''; if (weg().seite === 'betriebe') zeichne(); };
 $('suche').oninput = () => zeichne();
@@ -564,7 +622,7 @@ $('fastbill-abbrechen').onclick = () => $('fastbill').close();
 const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen
 function leeren() {
   speicher = null; fb = { ...OHNE }; betriebe = []; anfragen = []; anfragenFehler = ''; filter = monat = ''; $('suche').value = '';
-  for (const id of ['uebersicht', 'liste', 'karte', 'filter', 'angebot-inhalt']) $(id).replaceChildren();
+  for (const id of ['uebersicht', 'liste', 'karte', 'rechner', 'filter', 'angebot-inhalt']) $(id).replaceChildren();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
 }
 function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
@@ -572,7 +630,7 @@ function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
   for (const id of ['anmeldung', 'schluessel', 'neupasswort']) $(id).hidden = id !== ansicht;
   $('kopf').hidden = ansicht !== 'crm';
   if (ansicht === 'crm') { if (!monat) document.body.dataset.lage = 'Lädt …'; zeichne(); }
-  else { delete document.body.dataset.lage; $('uebersicht').hidden = $('betriebe').hidden = true; const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
+  else { delete document.body.dataset.lage; $('uebersicht').hidden = $('betriebe').hidden = $('rechner').hidden = true; const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
 }
 function abmelden(hinweis = '') { konto.abmelden(); leeren(); zeige('anmeldung', hinweis); }
 function frageSchluessel(hinweis = '') { leeren(); zeige('schluessel', hinweis); }
