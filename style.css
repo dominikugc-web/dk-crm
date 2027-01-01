@@ -2,7 +2,7 @@
   color-scheme: dark;
   --grund: #060815; --blatt: #0b0f22; --mulde: #151b38; --feld: #0a0d1e;
   --tinte: #eef1fc; --leise: #9ba6cd; --linie: #1c2344; --rand: #56628f;
-  --akzent: #8fb0ff; --rot: #ff8d95; --gruen: #45d6a0;
+  --akzent: #8fb0ff; --rot: #ff8d95; --gruen: #45d6a0; --gelb: #e5b84a;
   --verlauf: linear-gradient(100deg, #345ff0, #7c3aed);
   --gefunden: #3f7cf5; --kontaktiert: #d97a2b; --angebot: #a855f7; --kunde: #12a58a; --verloren: #64708f;
   --text: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -168,7 +168,7 @@ a.kachel:hover { border-color: #4a5bc4; }
 .angebotskarte li { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--linie); border-radius: 12px; background: var(--feld); }
 .angebotskarte li > div { display: flex; align-items: center; gap: 10px; line-height: 1.3; } .angebotskarte li svg { color: var(--akzent); } .angebotskarte select { margin-top: auto; }
 .angebotskarte .l-offen { border-style: dashed; border-color: var(--rand); }
-.angebotskarte .l-angeboten { border-color: var(--angebot); background: #a855f71f; } .angebotskarte .l-hat { border-color: var(--kunde); background: #12a58a26; } .angebotskarte .l-hat svg { color: var(--gruen); }
+.angebotskarte .l-arbeit { border-color: var(--gelb); background: #e5b84a1a; } .angebotskarte .l-angeboten { border-color: var(--angebot); background: #a855f71f; } .angebotskarte .l-hat { border-color: var(--kunde); background: #12a58a26; } .angebotskarte .l-hat svg { color: var(--gruen); }
 .angebotskarte .l-nein :is(strong, svg) { color: var(--leise); }
 .arbeit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .arbeit > div { display: grid; gap: 16px; align-content: start; }
@@ -182,7 +182,7 @@ a.kachel:hover { border-color: #4a5bc4; }
 /* Rechner fürs Kundengespräch, ohne Menü */
 .vorfuehren .kopf { display: none; } .vorfuehren main { margin: 0; }
 #rechner { max-width: 1180px; margin: 0 auto; padding: 20px 28px 48px; }
-#rechner .zurueck { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; text-decoration: none; font-weight: 600; }
+:is(#rechner, #ueberblick) .zurueck { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; text-decoration: none; font-weight: 600; }
 #rechner h1 { font-size: 32px; outline: 0; } #rechner header p { margin: 4px 0 22px; color: var(--leise); }
 .rechnung { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; } .rechnung > .knopf { justify-self: start; }
 .eingaben { display: grid; gap: 16px; } .eingaben fieldset { margin: 0; } .eingaben legend { float: left; margin-bottom: 6px; font-size: 18px; font-weight: 650; } .eingaben legend + * { clear: both; }
@@ -259,4 +259,26 @@ body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; p
   .ergebnis table { font-size: 15px; } }
 @media (max-width: 560px) { .leistungen li { grid-template-columns: 74px auto minmax(0, 1fr) auto; } .leistungen label { grid-column: 1 / -1; } dialog { padding: 18px 16px; } }
 @media (max-width: 380px) { .ringreihe { gap: 10px; } .ring { width: 112px; } .paar, .zeile-form.drei { grid-template-columns: minmax(0, 1fr); } }
+
+/* Überblick je Betrieb */
+.zum-ueberblick { width: fit-content; margin-top: 14px; text-decoration: none; }
+.aufgabe small { display: block; font-size: 14px; color: var(--gruen); }
+#ueberblick { max-width: 1480px; margin: 0 auto; padding: 20px 28px 48px; }
+.wurzel { width: fit-content; max-width: min(640px, 100%); margin: 8px auto 0; padding: 18px 30px; border-radius: 16px; background: var(--verlauf); text-align: center; box-shadow: 0 0 0 5px #5b6cf533, 0 8px 50px #4b45e055; }
+.wurzel h1 { margin-bottom: 8px; outline: 0; } .wurzel p { margin: 2px 0; } .wurzel small { display: block; margin-top: 8px; font-size: 14px; }
+.aeste { display: block; width: 100%; height: 60px; stroke-width: 2; } .aeste path { stroke: var(--rand); stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; } .aeste .an { stroke: var(--gruen); stroke-dasharray: none; }
+.bereiche { display: flex; align-items: flex-start; } .bereiche > section { flex: 1 1 0; min-width: 0; padding: 0 10px; }
+.bereiche h2 { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 1px solid var(--rand); border-radius: 12px; background: var(--mulde); font-size: 17px; }
+.bereiche h2 small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--leise); } .bereiche h2 svg { color: var(--leise); } .bereiche .an > h2 { border-color: var(--gruen); } .bereiche .an > h2 svg { color: var(--gruen); }
+.karten > li { position: relative; margin: 16px 0 0 24px; padding: 14px; border: 1px solid var(--gruen); border-radius: 12px; background: linear-gradient(165deg, #12a58a33, #0b0f22 70%); scroll-margin: 20px; }
+.karten > li:focus { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.karten > li::before { content: ""; position: absolute; left: -15px; top: -17px; width: 14px; height: 48px; border: solid var(--rand); border-width: 0 0 2px 2px; border-bottom-left-radius: 10px; }
+.karten > li:not(:last-child)::after { content: ""; position: absolute; left: -15px; top: 20px; bottom: -18px; border-left: 2px solid var(--rand); }
+.karten p { margin: 6px 0 0; font-size: 15px; overflow-wrap: anywhere; } .k-kopf { display: flex; align-items: center; gap: 10px; line-height: 1.3; } .k-kopf strong { overflow-wrap: anywhere; min-width: 0; } .k-kopf svg, .karten .k-stand { color: var(--gruen); } .karten .k-stand { font-size: 14px; font-weight: 600; }
+.karten > .arbeitet { border-color: var(--gelb); background: linear-gradient(165deg, #e5b84a26, #0b0f22 70%); } .arbeitet :is(.k-kopf svg, .k-stand) { color: var(--gelb); }
+.karten > .aus { border: 1px dashed var(--rand); background: #0a0d1a; color: var(--leise); } .aus :is(.k-kopf svg, .k-stand) { color: var(--leise); }
+.k-wege { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .k-wege button { min-height: 32px; padding: 4px 10px; border: 1px dashed var(--rand); border-radius: 16px; background: none; color: var(--leise); font-size: 14px; line-height: 1.3; text-align: left; } .k-wege button:hover { background: var(--mulde); color: var(--tinte); } .k-wege .an { border: 1px solid var(--gruen); color: var(--tinte); } .k-wege small { font-size: 13px; }
+.karten label { display: flex; align-items: center; gap: 10px; width: fit-content; min-height: 40px; margin: 6px 0 -6px; font-size: 14px; cursor: pointer; }
+@media (max-width: 1000px) { .bereiche { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 0; } .aeste { display: none; } .bereiche { margin-top: 24px; } }
+@media (max-width: 640px) { #ueberblick { padding: 6px 14px 28px; } .bereiche { grid-template-columns: minmax(0, 1fr); } .bereiche > section { padding: 0; } .wurzel { width: auto; padding: 16px 18px; } .k-wege button { min-height: 44px; border-radius: 22px; } .karten label { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

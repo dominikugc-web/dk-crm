@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=22';
-import { Speicher, dateiname } from './speicher.js?v=22';
-import * as konto from './konto.js?v=22';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=22';
+import * as n from './notiz.js?v=23';
+import { Speicher, dateiname } from './speicher.js?v=23';
+import * as konto from './konto.js?v=23';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=23';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -90,20 +90,21 @@ function tausche(ziel, schluessel, ...kinder) {
 
 function weg() {
   const [, seite = '', id = ''] = location.hash.split('/');
-  if (seite === 'betrieb' || seite === 'rechner') { try { return { seite, id: decodeURIComponent(id) }; } catch { return { seite: 'betriebe' }; } }
+  if (['betrieb', 'rechner', 'ueberblick'].includes(seite)) { try { return { seite, id: decodeURIComponent(id) }; } catch { return { seite: 'betriebe' }; } }
   return { seite: seite === 'betriebe' ? seite : 'uebersicht' };
 }
-const zuBetrieb = id => '#/betrieb/' + encodeURIComponent(id), zuRechner = id => '#/rechner/' + encodeURIComponent(id);
+const zuBetrieb = id => '#/betrieb/' + encodeURIComponent(id), zuRechner = id => '#/rechner/' + encodeURIComponent(id), zuUeberblick = id => '#/ueberblick/' + encodeURIComponent(id);
+const ohneMenue = seite => seite === 'rechner' || seite === 'ueberblick'; // ganze Breite, der Kunde kann mitsehen
 
 function zeichne() {
   if (!monat) return; // noch nichts geladen
   const { seite, id } = weg(), offen = betriebe.find(b => b.id === id);
-  $('uebersicht').hidden = seite !== 'uebersicht'; $('betriebe').hidden = !seite.startsWith('betrieb'); $('rechner').hidden = seite !== 'rechner';
-  document.body.classList.toggle('vorfuehren', seite === 'rechner'); // ohne Menü, der Kunde sieht mit
+  $('uebersicht').hidden = seite !== 'uebersicht'; $('betriebe').hidden = !seite.startsWith('betrieb'); $('rechner').hidden = seite !== 'rechner'; $('ueberblick').hidden = seite !== 'ueberblick';
+  document.body.classList.toggle('vorfuehren', ohneMenue(seite));
   $('betriebe').classList.toggle('offen', !!offen);
   for (const s of ['uebersicht', 'betriebe']) $('nav-' + s).setAttribute('aria-current', (seite === 'uebersicht') === (s === 'uebersicht') ? 'page' : 'false');
   document.title = seite === 'rechner' ? 'DK Visuals' : offen ? `${offen.name}, DK Visuals CRM` : 'DK Visuals CRM';
-  if (seite === 'uebersicht') uebersicht(); else if (seite === 'rechner') rechner(id ? offen : { id: '', rechner: localStorage.getItem(RECHNER_HIER) || '' }); else { liste(offen); karte(offen); }
+  if (seite === 'uebersicht') uebersicht(); else if (seite === 'ueberblick') ueberblick(offen); else if (seite === 'rechner') rechner(id ? offen : { id: '', rechner: localStorage.getItem(RECHNER_HIER) || '' }); else { liste(offen); karte(offen); }
 }
 
 /* ---------- Übersicht ---------- */
@@ -359,6 +360,31 @@ function ergebnis(x, r) {
   ];
 }
 
+// Überblick je Betrieb: oben was eingebaut ist, darunter alle Bereiche mit ihren Verbindungen, Fehlendes grau
+function ueberblick(b) {
+  if (!b || b.fehler) return tausche($('ueberblick'), '', el('p', { className: 'nichts' }, b ? b.fehler + ' ' : 'Diesen Betrieb gibt es nicht mehr. ', el('a', { href: '#/betriebe' }, 'Alle Betriebe')));
+  const karten = n.ueberblick(b).filter(k => k.stand !== 'nein'), an = k => k?.stand === 'hat', kennung = k => 'k-' + karten.indexOf(k);
+  const verbunden = k => [...Object.entries(k.geht || {}).map(([name, wie]) => [wie, karten.find(x => x.name === name)]),
+    ...karten.filter(x => x.geht?.[k.name]).map(x => ['von', x])].filter(([, x]) => x);
+  const fertig = art => karten.filter(k => an(k) && k.art === art).map(k => k.name).join(', ') || 'noch nichts';
+  const schalte = (k, ja) => sichern(b.id, t => n.baueEin(t, k.name, ja ? 'hat' : '', heute()), 'Überblick', { fertig: ja ? 'Eingebaut, steht im Verlauf' : 'Nicht mehr eingebaut', zurueck: () => sichern(b.id, t => n.nimmZurueck(t, b, k.name), 'Überblick') });
+  const karte = k => el('li', { id: kennung(k), tabIndex: -1, className: an(k) ? 'an' : k.stand === 'arbeit' ? 'arbeitet' : 'aus' },
+    el('div', { className: 'k-kopf' }, zeichen(k.icon), el('strong', {}, k.name)),
+    k.text ? el('p', {}, k.text) : null,
+    el('p', { className: 'k-stand' }, an(k) ? `${k.art === 'verbessert' ? 'Verbessert' : 'Automatisiert'} seit ${datum(k.datum)}` : k.stand === 'arbeit' ? 'In Arbeit' : k.stand === 'angeboten' ? 'Angeboten, noch nicht eingebaut' : 'Noch nicht eingebaut'),
+    el('ul', { className: 'k-wege', 'aria-label': 'Verknüpft mit' }, ...verbunden(k).map(([wie, x]) => el('li', {}, el('button', { type: 'button', className: an(k) && an(x) ? 'an' : '', onclick: () => { const z = $(kennung(x)); z.scrollIntoView({ block: 'center' }); z.focus({ preventScroll: true }); } }, el('small', {}, wie), ' ', x.name)))),
+    el('label', {}, el('input', { type: 'checkbox', checked: an(k), 'data-k': 'e' + k.name, 'aria-label': `${k.name} eingebaut`, onchange: e => schalte(k, e.target.checked) }), 'Eingebaut'));
+  const spalten = n.SPALTEN.map(s => ({ ...s, karten: karten.filter(k => k.spalte === s.name).sort((x, y) => an(y) - an(x)) })).filter(s => s.karten.length), breite = spalten.length * 100;
+  tausche($('ueberblick'), b.id,
+    el('a', { href: zuBetrieb(b.id), className: 'zurueck' }, zeichen('chevron-left'), 'Zurück zum Betrieb'),
+    el('header', { className: 'wurzel' }, el('h1', { tabIndex: -1 }, b.name),
+      el('p', {}, el('b', {}, 'Verbessert: '), fertig('verbessert')), el('p', {}, el('b', {}, 'Automatisiert: '), fertig('automatisiert')),
+      el('small', {}, `${karten.filter(an).length} von ${karten.length} eingebaut`)),
+    svg('svg', { class: 'aeste', viewBox: `0 0 ${breite} 60`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...spalten.map((s, i) => svg('path', { class: s.karten.some(an) ? 'an' : '', d: `M${breite / 2} 0C${breite / 2} 45 ${i * 100 + 50} 15 ${i * 100 + 50} 60` }))),
+    el('div', { className: 'bereiche' }, ...spalten.map(s => el('section', { className: s.karten.some(an) ? 'an' : '' },
+      el('h2', {}, zeichen(s.icon), el('span', {}, s.name, el('small', {}, `${s.karten.filter(an).length} von ${s.karten.length} eingebaut`))), el('ul', { className: 'karten' }, ...s.karten.map(karte))))));
+}
+
 const block = (titel, ...inhalt) => el('section', { className: 'feldkarte' }, el('h3', {}, titel), ...inhalt);
 const entferner = (b, titel, zeile, name) => el('button', { type: 'button', className: 'rund', 'aria-label': `${name} entfernen`, title: 'Entfernen', onclick: () => entfernen(b, titel, zeile) }, zeichen('x'));
 
@@ -375,7 +401,7 @@ function leistungen(b) {
     return el('li', { className: 'l-' + (stand || 'offen') }, el('div', {}, zeichen(l.icon), el('strong', {}, l.name)), el('small', {}, l.nutzen), wahl, tag ? el('small', {}, `seit ${datum(tag)}`) : null);
   };
   return el('section', { className: 'feldkarte angebotskarte' },
-    el('div', { className: 'kartenkopf' }, el('h3', {}, 'Was du anbieten kannst'), el('small', {}, `${zahl('hat')} hat er, ${zahl('angeboten')} angeboten, ${zahl('')} offen`)),
+    el('div', { className: 'kartenkopf' }, el('h3', {}, 'Was du anbieten kannst'), el('small', {}, `${zahl('hat')} hat er, ${zahl('arbeit') ? zahl('arbeit') + ' in Arbeit, ' : ''}${zahl('angeboten')} angeboten, ${zahl('')} offen`)),
     naechste ? el('p', {}, 'Als Nächstes anbieten: ', el('strong', {}, naechste.name)) : null,
     el('ul', {}, ...n.LEISTUNGEN.map(kachel)));
 }
@@ -496,7 +522,7 @@ function karte(b) {
   const jetzt = heute().slice(0, 7);
 
   const sammlung = (titel, zeilen, neu) => block(titel,
-    zeilen.length ? el('ul', { className: 'aufgaben' }, ...zeilen.map(z => { const text = z.replace(/^\s*- /, ''); return el('li', { className: 'aufgabe' }, el('span', {}, text), entferner(b, titel, z, text)); })) : el('p', { className: 'nichts' }, 'Noch nichts festgelegt.'),
+    zeilen.length ? el('ul', { className: 'aufgaben' }, ...zeilen.map(z => { const { text, datum: tag } = n.punkt(z); return el('li', { className: 'aufgabe' }, el('span', {}, text, tag ? el('small', {}, `eingebaut am ${datum(tag)}`) : null), entferner(b, titel, z, text)); })) : el('p', { className: 'nichts' }, 'Noch nichts festgelegt.'),
     formular('', f => sichern(b.id, t => n.neuerStrich(t, titel, f.punkt.value), titel, { form: f }), el('label', {}, neu, el('input', { name: 'punkt', required: true, maxLength: 200, autocomplete: 'off', 'data-k': titel })), el('button', { className: 'knopf leise' }, 'Hinzufügen')));
   const geldblock = block('Geld',
           el('div', { className: 'form paar' }, feld('angebotswert', 'Angebot in €', geld),
@@ -507,7 +533,7 @@ function karte(b) {
   tausche($('karte'), b.id,
     el('a', { href: '#/betriebe', className: 'zurueck' }, zeichen('chevron-left'), 'Alle Betriebe'),
     el('header', {}, el('h2', { tabIndex: -1 }, b.name), el('p', {}, [b.branche, b.ort, b.ansprechperson].filter(Boolean).join(', '))),
-    b.fehler ? el('p', { className: 'spaet' }, b.fehler) : null,
+    b.fehler ? el('p', { className: 'spaet' }, b.fehler) : el('a', { className: 'knopf mit-bild zum-ueberblick', href: zuUeberblick(b.id) }, zeichen('network'), 'Übersicht öffnen'),
     el('div', { className: 'kontakt' },
       b.telefon && kontakt('phone', b.telefon, 'tel:' + b.telefon.replace(/[^\d+]/g, '')),
       b.mobil && kontakt('smartphone', b.mobil, 'tel:' + b.mobil.replace(/[^\d+]/g, '')),
@@ -561,8 +587,8 @@ addEventListener('hashchange', ev => {
   const schmal = innerWidth <= 900, id = weg().id, vorher = ev.oldURL.includes('#/betrieb/');
   if (schmal && id && ev.oldURL.endsWith('#/betriebe')) listenHoehe = scrollY;
   zeichne();
-  if (schmal || !id || weg().seite === 'rechner') scrollTo(0, schmal && vorher && weg().seite === 'betriebe' ? listenHoehe : 0); else $('karte').scrollTop = 0;
-  if (weg().seite === 'rechner') $('rechner').querySelector('h1')?.focus({ preventScroll: true });
+  if (schmal || !id || ohneMenue(weg().seite)) scrollTo(0, schmal && vorher && weg().seite === 'betriebe' ? listenHoehe : 0); else $('karte').scrollTop = 0;
+  if (ohneMenue(weg().seite)) $(weg().seite).querySelector('h1')?.focus({ preventScroll: true });
   else if (id && schmal) $('karte').querySelector('h2')?.focus({ preventScroll: true });
 });
 $('nav-betriebe').onclick = () => { filter = ''; $('suche').value = ''; if (weg().seite === 'betriebe') zeichne(); };
@@ -595,7 +621,7 @@ $('fastbill-abbrechen').onclick = () => $('fastbill').close();
 const ALT = 'dk-crm-schluessel'; // frühere Anmeldung direkt mit Schlüssel, wird einmalig ins Konto übernommen
 function leeren() {
   speicher = null; fb = { ...OHNE }; betriebe = []; anfragen = []; anfragenFehler = ''; filter = monat = ''; $('suche').value = '';
-  for (const id of ['uebersicht', 'liste', 'karte', 'rechner', 'filter', 'angebot-inhalt']) $(id).replaceChildren();
+  for (const id of ['uebersicht', 'liste', 'karte', 'rechner', 'ueberblick', 'filter', 'angebot-inhalt']) $(id).replaceChildren();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
 }
 function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
@@ -603,7 +629,7 @@ function zeige(ansicht, hinweis = '') { // 'crm' oder eine der Seiten davor
   for (const id of ['anmeldung', 'schluessel', 'neupasswort']) $(id).hidden = id !== ansicht;
   $('kopf').hidden = ansicht !== 'crm';
   if (ansicht === 'crm') { if (!monat) document.body.dataset.lage = 'Lädt …'; zeichne(); }
-  else { delete document.body.dataset.lage; $('uebersicht').hidden = $('betriebe').hidden = $('rechner').hidden = true; const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
+  else { delete document.body.dataset.lage; $('uebersicht').hidden = $('betriebe').hidden = $('rechner').hidden = $('ueberblick').hidden = true; const h = $(ansicht).querySelector('.hinweis'); h.textContent = hinweis; h.hidden = !hinweis; $('meldung').hidden = true; }
 }
 function abmelden(hinweis = '') { konto.abmelden(); leeren(); zeige('anmeldung', hinweis); }
 function frageSchluessel(hinweis = '') { leeren(); zeige('schluessel', hinweis); }

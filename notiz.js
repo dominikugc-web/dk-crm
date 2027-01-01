@@ -5,23 +5,23 @@ const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreu
 export const FELDER = ['status', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'mobil', 'whatsapp', 'email', 'webseite', 'instagram', 'facebook', 'weitere_kontakte',
   'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht', 'rechner'];
 // Was Dominik anbieten kann, in der Reihenfolge zum Nachverkaufen. Der Name steht in FastBill vor dem Doppelpunkt, daran erkennt das CRM die Leistung wieder.
-// „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
+// „geht“: wohin es im Überblick führt. „wie“: Punkte aus den Listen, die dasselbe meinen. „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
 export const LEISTUNGEN = [
-  { name: 'Neue Webseite', icon: 'globe', nutzen: 'Kunden verstehen das Angebot und fragen direkt an' },
-  { name: 'Betreuung', icon: 'repeat', nutzen: 'Die Webseite läuft, jeden Monat', nach: 'Neue Webseite' },
-  { name: 'Werbevideos', icon: 'clapperboard', nutzen: 'Kunden sehen, was der Betrieb kann' },
-  { name: 'Planbare Anfragen', icon: 'megaphone', nutzen: 'Start mit eigener Werbung in der Region' },
-  { name: 'Betreuung mit Anzeigen', icon: 'trending-up', nutzen: 'Die Werbung wird jeden Monat verbessert', nach: 'Planbare Anfragen' },
-  { name: 'Google-Profil', icon: 'map-pin', nutzen: 'Neue Kunden aus der Umgebung finden ihn leichter' },
-  { name: 'Online-Terminbuchung', icon: 'calendar-check', nutzen: 'Kunden buchen rund um die Uhr' },
-  { name: 'Automatische Anfragen', icon: 'message-circle', nutzen: 'Jede Anfrage wird sofort beantwortet' },
+  { name: 'Neue Webseite', icon: 'globe', nutzen: 'Kunden verstehen das Angebot und fragen direkt an', wie: /^(neue|einfache|überarbeitete)[, ].*webseite/i, geht: { 'Automatische Anfragen': 'schickt Anfragen an', 'Online-Terminbuchung': 'bietet Termine über' } },
+  { name: 'Betreuung', icon: 'repeat', nutzen: 'Die Webseite läuft, jeden Monat', nach: 'Neue Webseite', geht: { 'Neue Webseite': 'hält aktuell' } },
+  { name: 'Werbevideos', icon: 'clapperboard', nutzen: 'Kunden sehen, was der Betrieb kann', geht: { 'Planbare Anfragen': 'laufen in' } },
+  { name: 'Planbare Anfragen', icon: 'megaphone', nutzen: 'Start mit eigener Werbung in der Region', geht: { 'Neue Webseite': 'bringt Besucher auf' } },
+  { name: 'Betreuung mit Anzeigen', icon: 'trending-up', nutzen: 'Die Werbung wird jeden Monat verbessert', nach: 'Planbare Anfragen', geht: { 'Planbare Anfragen': 'verbessert' } },
+  { name: 'Google-Profil', icon: 'map-pin', nutzen: 'Neue Kunden aus der Umgebung finden ihn leichter', geht: { 'Neue Webseite': 'führt auf' } },
+  { name: 'Online-Terminbuchung', icon: 'calendar-check', nutzen: 'Kunden buchen rund um die Uhr', wie: /^(online-)?terminbuchung/i },
+  { name: 'Automatische Anfragen', icon: 'message-circle', nutzen: 'Jede Anfrage wird sofort beantwortet', geht: { 'Online-Terminbuchung': 'schickt Link zu' } },
 ];
 const ENTHAELT = {
   'Komplettpaket': ['Neue Webseite', 'Online-Terminbuchung', 'Automatische Anfragen', 'Google-Profil'],
   'Neukunden-Paket': ['Neue Webseite', 'Werbevideos', 'Planbare Anfragen', 'Google-Profil'],
   'Betreuung mit Anzeigen': ['Betreuung', 'Betreuung mit Anzeigen'],
 };
-export const ANGEBOTEN = { '': 'Noch offen', angeboten: 'Angeboten', hat: 'Hat er schon', nein: 'Passt nicht' };
+export const ANGEBOTEN = { '': 'Noch offen', arbeit: 'In Arbeit', angeboten: 'Angeboten', hat: 'Hat er schon', nein: 'Passt nicht' };
 const ZIELE = ['Anfragen kommen automatisch rein', 'Planbar neue Kunden jeden Monat', 'Terminkalender immer voll'];
 
 const fehler = (code, text) => Object.assign(new Error(text), { code });
@@ -61,7 +61,7 @@ export function lies(text) {
     ...felder,
     befund: zeilen('Befund'), verbessern: zeilen('Was wir verbessern'), automatisieren: zeilen('Was wir automatisieren'), verlauf: zeilen('Kontaktverlauf'),
     einnahmen: finde('Einnahmen', /^- (\d{4}-\d{2}-\d{2}): (\d+(?:\.\d{1,2})?) €(?: (.*))?$/, m => ({ datum: m[1], betrag: Number(m[2]), text: m[3] || '' })),
-    leistungen: Object.fromEntries(finde('Leistungen', /^- (.+): (angeboten|hat|nein) (\d{4}-\d{2}-\d{2})$/, m => ({ name: m[1], stand: m[2], datum: m[3] })).map(l => [l.name, l])),
+    leistungen: Object.fromEntries(finde('Leistungen', /^- (.+): (arbeit|angeboten|hat|nein) (\d{4}-\d{2}-\d{2})$/, m => ({ name: m[1], stand: m[2], datum: m[3] })).map(l => [l.name, l])),
     leads: finde('Leads', /^- (\d{4}-\d{2}): (\d+) x (\d+(?:\.\d{1,2})?) €$/, m => ({ monat: m[1], anzahl: Number(m[2]), preis: Number(m[3]) })),
   };
 }
@@ -138,12 +138,50 @@ export function setzeLeistung(text, name, stand, datum) {
 }
 // Positionen aus einem Angebot oder einer Rechnung eintragen, Pakete mit allem, was drin ist. Geht nur vorwärts: was er hat, wird nie wieder „angeboten“
 export function merkeLeistungen(text, positionen, stand, datum) {
-  const rang = ['nein', 'angeboten', 'hat'];
+  const rang = ['nein', 'arbeit', 'angeboten', 'hat'];
   for (const name of new Set(positionen.map(p => glatt(p).split(':')[0].trim()).flatMap(p => ENTHAELT[p] || p)))
     if (LEISTUNGEN.some(l => l.name === name) && rang.indexOf(stand) > rang.indexOf(lies(text).leistungen[name]?.stand)) text = setzeLeistung(text, name, stand, datum);
   return text;
 }
-export const naechsteLeistung = b => LEISTUNGEN.find(l => !b.leistungen[l.name] && (!l.nach || b.leistungen[l.nach]?.stand === 'hat'));
+export const naechsteLeistung = b => LEISTUNGEN.find(l => ['', 'arbeit'].includes(b.leistungen[l.name]?.stand || '') && (!l.nach || b.leistungen[l.nach]?.stand === 'hat'));
+
+// Überblick je Betrieb: alle Leistungen und eigenen Punkte als Karten mit Stand und Verbindungen
+export const SPALTEN = [
+  { name: 'Webseite', icon: 'globe', hat: ['Neue Webseite', 'Betreuung'] },
+  { name: 'Werbung und Google', icon: 'megaphone', hat: ['Google-Profil', 'Werbevideos', 'Planbare Anfragen', 'Betreuung mit Anzeigen'] },
+  { name: 'Anfragen', icon: 'message-circle', hat: ['Automatische Anfragen'] },
+  { name: 'Termine', icon: 'calendar-check', hat: ['Online-Terminbuchung'] },
+];
+// Ein Punkt aus „Was wir verbessern“ oder „Was wir automatisieren“, eingebaut als „- [x] 2027-01-31 Text“
+export function punkt(zeile) {
+  const m = /^\s*- (?:\[x\] (\d{4}-\d{2}-\d{2}) )?(.*)$/.exec(zeile);
+  return { text: m ? m[2] : zeile, datum: m?.[1] || '', stand: m?.[1] ? 'hat' : '' };
+}
+export function ueberblick(b) {
+  const punkte = [['Was wir verbessern', b.verbessern], ['Was wir automatisieren', b.automatisieren]].flatMap(([titel, l]) => l.map(zeile => ({ titel, zeile, ...punkt(zeile) })));
+  const meint = (l, p) => p.text === l.name || l.wie?.test(p.text);
+  const karten = LEISTUNGEN.map(l => ({ name: l.name, icon: l.icon, text: punkte.find(p => meint(l, p) && p.text !== l.name)?.text || l.nutzen, geht: l.geht, stand: '', datum: '', ...b.leistungen[l.name],
+    spalte: SPALTEN.find(s => s.hat.includes(l.name)).name, art: ['Anfragen', 'Termine'].includes(SPALTEN.find(s => s.hat.includes(l.name)).name) ? 'automatisiert' : 'verbessert' }));
+  for (const p of punkte) {
+    if (ZIELE.includes(p.text) || LEISTUNGEN.some(l => meint(l, p)) || karten.some(k => k.name === p.text)) continue;
+    const auto = p.titel === 'Was wir automatisieren', termin = auto && /termin|erinner/i.test(p.text);
+    karten.push({ ...p, name: p.text, text: '', icon: auto ? 'zap' : 'sparkles', art: auto ? 'automatisiert' : 'verbessert', spalte: termin ? 'Termine' : auto ? 'Anfragen' : 'Webseite', geht: termin ? { 'Online-Terminbuchung': 'gehört zu' } : { 'Neue Webseite': 'gehört zu' } });
+  }
+  return karten;
+}
+// Stand einer Karte setzen. Eingebautes steht danach mit Datum im Verlauf, beim Zurücknehmen verschwindet der Eintrag wieder
+export function baueEin(text, name, stand, datum) {
+  const k = ueberblick(lies(text)).find(k => k.name === name), eintrag = 'Eingebaut: ' + name;
+  if (!k) throw fehler(400, 'Der Eintrag wurde inzwischen woanders geändert. Lade die Seite neu.');
+  if (k.stand === stand) return text;
+  if (k.titel) text = ersetze(text, k.titel, k.zeile, stand === 'hat' ? `- [x] ${datum} ${name}` : '- ' + name);
+  else text = stand === 'hat' ? merkeLeistungen(text, [name], stand, datum) : setzeLeistung(text, name, stand, datum);
+  if (stand === 'hat') return protokolliere(text, eintrag, datum);
+  const alt = `- ${k.datum}: ${eintrag}`;
+  return k.stand === 'hat' && lies(text).verlauf.includes(alt) ? ersetze(text, 'Kontaktverlauf', alt) : text;
+}
+// Zurück auf den Stand von vorher (b), auch bei Leistungen, die eine andere mitbringen
+export const nimmZurueck = (text, b, name) => (ENTHAELT[name] || [name]).reduce((t, x) => { const k = ueberblick(b).find(k => k.name === x); return baueEin(t, x, k.stand, k.datum); }, text);
 export function setzeStatus(text, status, heute) {
   const t = setze(text, 'status', status), b = lies(t);
   return status === 'verloren' && b.betreuung_ab && !b.betreuung_bis ? setze(t, 'betreuung_bis', heute) : t;

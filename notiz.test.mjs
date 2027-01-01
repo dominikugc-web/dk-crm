@@ -105,3 +105,24 @@ test('Leistungen: Angebot und Rechnung setzen den Stand, Pakete mit Inhalt, nie 
   assert.equal(stand(n.setzeLeistung(t, 'Werbevideos', '', '2027-02-01')).Werbevideos, undefined);
   assert.throws(() => n.setzeLeistung(t, 'x', 'hat', '2027-02-01'));
 });
+test('Überblick: Punkte gehen in Leistungen auf, Eingebautes steht im Verlauf und lässt sich zurücknehmen', () => {
+  let t = N; for (const [a, p] of [['Was wir verbessern', 'Neue, mobiltaugliche Webseite mit Galerie'], ['Was wir verbessern', 'Webseite schneller machen'], ['Was wir automatisieren', 'Terminerinnerungen'], ['Was wir automatisieren', 'Terminkalender immer voll']]) t = n.neuerStrich(t, a, p);
+  const k = (t, name) => n.ueberblick(n.lies(t)).find(k => k.name === name), vorher = n.lies(t);
+  assert.equal(k(t, 'Neue Webseite').text, 'Neue, mobiltaugliche Webseite mit Galerie');
+  assert.equal(n.ueberblick(vorher).length, n.LEISTUNGEN.length + 2); // Ziel und neue Webseite sind keine eigenen Karten
+  assert.deepEqual([k(t, 'Webseite schneller machen').spalte, k(t, 'Terminerinnerungen').spalte], ['Webseite', 'Termine']);
+  for (const x of n.ueberblick(vorher)) for (const ziel of Object.keys(x.geht || {})) assert.ok(k(t, ziel), ziel);
+  for (const name of ['Terminerinnerungen', 'Neue Webseite', 'Betreuung mit Anzeigen']) {
+    const neu = n.baueEin(t, name, 'hat', '2027-02-01');
+    assert.deepEqual([k(neu, name).stand, k(neu, name).datum, n.lies(neu).verlauf.at(-1)], ['hat', '2027-02-01', '- 2027-02-01: Eingebaut: ' + name]);
+    const alt = n.lies(n.nimmZurueck(neu, vorher, name));
+    assert.deepEqual([alt.leistungen, alt.verlauf, alt.automatisieren], [vorher.leistungen, vorher.verlauf, vorher.automatisieren]);
+  }
+  for (const s of Object.keys(n.ANGEBOTEN).filter(Boolean)) assert.equal(k(n.setzeLeistung(t, 'Werbevideos', s, '2027-01-05'), 'Werbevideos').stand, s);
+  const entwurf = n.setzeLeistung(t, 'Neue Webseite', 'arbeit', '2027-01-01');
+  assert.equal(n.naechsteLeistung(n.lies(entwurf)).name, 'Neue Webseite');
+  assert.equal(k(n.merkeLeistungen(entwurf, ['Neue Webseite: x'], 'angeboten', '2027-01-05'), 'Neue Webseite').stand, 'angeboten');
+  const angeboten = n.setzeLeistung(t, 'Werbevideos', 'angeboten', '2027-01-05');
+  assert.equal(k(n.nimmZurueck(n.baueEin(angeboten, 'Werbevideos', 'hat', '2027-02-01'), n.lies(angeboten), 'Werbevideos'), 'Werbevideos').stand, 'angeboten');
+  assert.throws(() => n.baueEin(t, 'gibt es nicht', 'hat', '2027-02-01'));
+});
