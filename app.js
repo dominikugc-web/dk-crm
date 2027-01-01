@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=25';
-import { Speicher, dateiname } from './speicher.js?v=25';
-import * as konto from './konto.js?v=25';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=25';
+import * as n from './notiz.js?v=26';
+import { Speicher, dateiname } from './speicher.js?v=26';
+import * as konto from './konto.js?v=26';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=26';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -380,9 +380,9 @@ function ueberblick(b) {
   const preisVon = fb.leistungen && n.preise(fb.leistungen), zeile = (was, betrag) => el('p', { className: 'k-preis' }, was + ' ', el('strong', {}, betrag));
   const preis = k => {
     if (!preisVon) return el('p', { className: 'k-preis' }, !fb.bereit ? 'Preis lädt …' : fb.zugang ? fb.preise : fb.fehler || 'Für den Preis zuerst im Betrieb FastBill verbinden.');
-    const { einmalig, retainer, danach } = preisVon(k.name), dabei = retainer && (!danach || karten.some(x => x.name === danach));
+    const { einmalig, retainer, danach } = preisVon(k.name), mit = n.zusammenMit(b, k.name), dazu = mit && preisVon(mit).einmalig, dabei = retainer && (!danach || karten.some(x => x.name === danach));
     if (!einmalig && !dabei) return el('p', { className: 'k-preis' }, 'Noch kein eigener Preis in FastBill');
-    return [einmalig ? zeile('Einmalig:', euro(einmalig)) : null, dabei ? zeile(danach ? `Retainer danach, ${danach}:` : 'Retainer:', euro(retainer) + ' im Monat') : null];
+    return [einmalig ? zeile('Einmalig:', euro(einmalig)) : null, einmalig && dazu ? zeile(`Zusammen mit ${mit}:`, euro(einmalig + dazu)) : null, dabei ? zeile(danach ? `Retainer danach, ${danach}:` : 'Retainer:', euro(retainer) + ' im Monat') : null];
   };
   // Zu sehen ist nur die Überschrift, der Rest klappt auf. Immer nur eine Karte ist offen
   const karte = k => el('li', {}, el('details', { id: kennung(k), name: 'karte', 'data-k': 'd' + k.name, className: an(k) ? 'an' : k.stand === 'arbeit' ? 'arbeitet' : 'aus', ontoggle: e => e.target.open && e.target.querySelector('.k-inhalt').scrollIntoView({ block: 'nearest' }) },
@@ -423,7 +423,7 @@ function leistungen(b) {
   };
   return el('section', { className: 'feldkarte angebotskarte' },
     el('div', { className: 'kartenkopf' }, el('h3', {}, 'Was du anbieten kannst'), el('small', {}, `${zahl('hat')} hat er, ${zahl('arbeit') ? zahl('arbeit') + ' in Arbeit, ' : ''}${zahl('angeboten')} angeboten, ${zahl('')} offen`)),
-    naechste ? el('p', {}, 'Als Nächstes anbieten: ', el('strong', {}, naechste.name)) : null,
+    naechste ? el('p', {}, 'Als Nächstes anbieten: ', el('strong', {}, [naechste.name, n.zusammenMit(b, naechste.name)].filter(Boolean).join(' und '))) : null,
     el('ul', {}, ...n.LEISTUNGEN.map(kachel)));
 }
 

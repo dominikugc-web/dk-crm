@@ -5,14 +5,14 @@ const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreu
 export const FELDER = ['status', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'mobil', 'whatsapp', 'email', 'webseite', 'instagram', 'facebook', 'weitere_kontakte',
   'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht', 'rechner'];
 // Was Dominik anbieten kann, in der Reihenfolge zum Nachverkaufen. Der Name steht in FastBill vor dem Doppelpunkt, daran erkennt das CRM die Leistung wieder.
-// „geht“: wohin es im Überblick führt. „wie“: Punkte aus den Listen, die dasselbe meinen. „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
+// „geht“: wohin es im Überblick führt. „wie“: Punkte aus den Listen, die dasselbe meinen. „mit“: wird immer zusammen angeboten. „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
 export const LEISTUNGEN = [
-  { name: 'Neue Webseite', icon: 'globe', nutzen: 'Kunden verstehen das Angebot und fragen direkt an', wie: /^(neue|einfache|überarbeitete)[, ].*webseite/i, geht: { 'Automatische Anfragen': 'schickt Anfragen an', 'Online-Terminbuchung': 'bietet Termine über' } },
+  { name: 'Neue Webseite', icon: 'globe', mit: 'Google-Profil', nutzen: 'Kunden verstehen das Angebot und fragen direkt an', wie: /^(neue|einfache|überarbeitete)[, ].*webseite/i, geht: { 'Automatische Anfragen': 'schickt Anfragen an', 'Online-Terminbuchung': 'bietet Termine über' } },
+  { name: 'Google-Profil', icon: 'map-pin', nutzen: 'Neue Kunden aus der Umgebung finden ihn leichter', geht: { 'Neue Webseite': 'führt auf' } },
   { name: 'Betreuung', icon: 'repeat', nutzen: 'Die Webseite läuft, jeden Monat', nach: 'Neue Webseite', geht: { 'Neue Webseite': 'hält aktuell' } },
   { name: 'Werbevideos', icon: 'clapperboard', nutzen: 'Kunden sehen, was der Betrieb kann', geht: { 'Planbare Anfragen': 'laufen in' } },
   { name: 'Planbare Anfragen', icon: 'megaphone', nutzen: 'Start mit eigener Werbung in der Region', geht: { 'Neue Webseite': 'bringt Besucher auf' } },
   { name: 'Betreuung mit Anzeigen', icon: 'trending-up', nutzen: 'Die Werbung wird jeden Monat verbessert', nach: 'Planbare Anfragen', geht: { 'Planbare Anfragen': 'verbessert' } },
-  { name: 'Google-Profil', icon: 'map-pin', nutzen: 'Neue Kunden aus der Umgebung finden ihn leichter', geht: { 'Neue Webseite': 'führt auf' } },
   { name: 'Online-Terminbuchung', icon: 'calendar-check', nutzen: 'Kunden buchen rund um die Uhr', wie: /^(online-)?terminbuchung/i },
   { name: 'Automatische Anfragen', icon: 'message-circle', nutzen: 'Jede Anfrage wird sofort beantwortet', geht: { 'Online-Terminbuchung': 'schickt Link zu' } },
 ];
@@ -142,6 +142,11 @@ export function merkeLeistungen(text, positionen, stand, datum) {
   for (const name of new Set(positionen.map(p => glatt(p).split(':')[0].trim()).flatMap(p => ENTHAELT[p] || p)))
     if (LEISTUNGEN.some(l => l.name === name) && rang.indexOf(stand) > rang.indexOf(lies(text).leistungen[name]?.stand)) text = setzeLeistung(text, name, stand, datum);
   return text;
+}
+// Was immer zusammen angeboten wird, gilt in beide Richtungen. Leer, sobald der Betrieb das andere schon hat oder es nicht passt
+export function zusammenMit(b, name) {
+  const x = LEISTUNGEN.find(l => l.name === name)?.mit || LEISTUNGEN.find(l => l.mit === name)?.name;
+  return x && ![name, x].some(l => ['hat', 'nein'].includes(b.leistungen[l]?.stand)) ? x : '';
 }
 export const naechsteLeistung = b => LEISTUNGEN.find(l => ['', 'arbeit'].includes(b.leistungen[l.name]?.stand || '') && (!l.nach || b.leistungen[l.nach]?.stand === 'hat'));
 

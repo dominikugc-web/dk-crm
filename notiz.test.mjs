@@ -134,3 +134,12 @@ test('Preise: einmalig und Retainer getrennt, ohne Eintrag kein Preis', () => {
   assert.deepEqual(p('Foto-Upload'), { einmalig: 0, retainer: 0, danach: '' });
   assert.equal(p('Planbare Anfragen').einmalig, 0);
 });
+test('Webseite und Google-Profil werden zusammen angeboten, bis der Betrieb eins davon hat', () => {
+  const b = (...l) => ({ leistungen: Object.fromEntries(l.map(([name, stand]) => [name, { stand }])) });
+  assert.equal(n.zusammenMit(b(), 'Neue Webseite'), 'Google-Profil');
+  assert.equal(n.zusammenMit(b(['Neue Webseite', 'arbeit']), 'Google-Profil'), 'Neue Webseite');
+  assert.equal(n.zusammenMit(b(['Google-Profil', 'hat']), 'Neue Webseite'), '');
+  assert.equal(n.zusammenMit(b(['Google-Profil', 'nein']), 'Neue Webseite'), '');
+  assert.equal(n.zusammenMit(b(), 'Werbevideos'), '');
+  assert.equal(n.naechsteLeistung(b(['Neue Webseite', 'angeboten'])).name, 'Google-Profil');
+});
