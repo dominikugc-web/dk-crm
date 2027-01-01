@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=27';
-import { Speicher, dateiname } from './speicher.js?v=27';
-import * as konto from './konto.js?v=27';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=27';
+import * as n from './notiz.js?v=28';
+import { Speicher, dateiname } from './speicher.js?v=28';
+import * as konto from './konto.js?v=28';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=28';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -529,7 +529,7 @@ async function schreibeAngebot(b) {
 function karte(b) {
   const id = weg().id;
   if (!b) return tausche($('karte'), '', el('p', { className: 'nichts' }, id && betriebe.length ? 'Diesen Betrieb gibt es nicht mehr.' : 'Wähle links einen Betrieb aus.'));
-  const link = s => /^https?:\/\//i.test(s || '') ? s : '', web = link(b.webseite), extern = { target: '_blank', rel: 'noopener noreferrer' };
+  const link = s => /^https?:\/\//i.test(s || '') ? s : '', web = link(b.webseite), extern = { target: '_blank', rel: 'noopener noreferrer' }, iphone = /iPhone/.test(navigator.userAgent);
   const kontakt = (icon, text, href, mehr = {}) => el('a', { href, ...mehr }, zeichen(icon), el('span', {}, text));
   const setzen = (name, wert) => sichern(b.id, t => n.setze(t, name, wert), name);
   // Beim Tippen eines Jahres entstehen kurz Daten wie 0002, die nicht speichern
@@ -560,8 +560,9 @@ function karte(b) {
       b.telefon && kontakt('phone', b.telefon, 'tel:' + b.telefon.replace(/[^\d+]/g, '')),
       b.mobil && kontakt('smartphone', b.mobil, 'tel:' + b.mobil.replace(/[^\d+]/g, '')),
       b.whatsapp && kontakt('message-circle', 'WhatsApp', 'https://wa.me/' + n.international(b.whatsapp), extern),
-      b.email && kontakt('mail', b.email, 'mailto:' + b.email),
-      b.email && kontakt('file-text', 'Mail-Entwurf in Gmail', `https://mail.google.com/mail/?authuser=${encodeURIComponent(konto.email())}#search/${encodeURIComponent('in:draft to:' + b.email)}`, extern),
+      b.email && kontakt('mail', b.email, (iphone ? 'googlegmail:///co?to=' : 'mailto:') + b.email),
+      // Die Gmail-App kennt keine Adresse für einzelne Entwürfe, am iPhone öffnet der Knopf deshalb nur die App.
+      b.email && iphone ? kontakt('file-text', 'Mail-Entwurf in Gmail', 'googlegmail://') : b.email && kontakt('file-text', 'Mail-Entwurf in Gmail', `https://mail.google.com/mail/?authuser=${encodeURIComponent(konto.email())}#search/${encodeURIComponent('in:draft to:' + b.email)}`, extern),
       web && kontakt('globe', web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
       link(b.instagram) && kontakt('instagram', 'Instagram', b.instagram, extern),
       link(b.facebook) && kontakt('facebook', 'Facebook', b.facebook, extern),
