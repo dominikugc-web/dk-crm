@@ -229,6 +229,8 @@ dialog::backdrop { background: rgb(3 4 12 / .7); }
 .anmeldung h1 { font-size: 28px; } .anmeldung p { margin: 0; }
 .anmeldung ol { margin: 0; padding-left: 20px; } .anmeldung li { margin: 4px 0; }
 .hinweis { color: var(--rot); font-weight: 600; }
+#neuladen { --zug: 0; position: fixed; z-index: 4; top: env(safe-area-inset-top); left: calc(50% - 22px); display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--rand); border-radius: 50%; background: var(--blatt); color: var(--leise); opacity: var(--zug); transform: translateY(calc(-60px + 76px * var(--zug))); pointer-events: none; }
+#neuladen svg { width: 20px; height: 20px; rotate: calc(300deg * var(--zug)); } #neuladen[style*="--zug: 1;"] { color: var(--akzent); border-color: var(--akzent); } #neuladen.dreht svg { animation: dreht .8s linear infinite; } @keyframes dreht { to { transform: rotate(1turn); } }
 body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; padding: 24px; text-align: center; display: grid; place-items: center; color: var(--leise); }
 
 @media (max-width: 1380px) { .arbeit { grid-template-columns: minmax(0, 1fr); } .arbeit > * { max-width: 760px; } #betriebe { grid-template-columns: 330px minmax(0, 1fr); } }
@@ -294,4 +296,4 @@ body[data-lage]::before { content: attr(data-lage); position: fixed; inset: 0; p
   .k-wege button { min-height: 44px; border-radius: 22px; } .k-legende { gap: 2px 14px; margin-top: 14px; font-size: 13px; }
 }
 @media (min-width: 561px) and (max-width: 900px) { .bereiche h2, .karten summary { font-size: 15px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

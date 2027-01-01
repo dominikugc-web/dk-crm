@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=28';
-import { Speicher, dateiname } from './speicher.js?v=28';
-import * as konto from './konto.js?v=28';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=28';
+import * as n from './notiz.js?v=29';
+import { Speicher, dateiname } from './speicher.js?v=29';
+import * as konto from './konto.js?v=29';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=29';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -322,7 +322,7 @@ function rechner(b) {
     ausgabe.replaceChildren(...ergebnis(x, r));
     stand.hidden = !r.gewinn; stand.replaceChildren(...uebrig(r));
   };
-  const form = el('form', { className: 'rechnung', oninput: neu, onsubmit: e => { e.preventDefault(); const t = n.rechnerText(lies(form)); if (!b.id) { localStorage.setItem(RECHNER_HIER, t); return melde('Auf diesem Gerät gespeichert'); } sichern(b.id, s => n.setze(s, 'rechner', t), 'rechner', { fertig: 'Zahlen gespeichert' }); } },
+  const form = el('form', { className: 'rechnung', oninput: neu, onsubmit: e => { e.preventDefault(); const t = n.rechnerText(lies(form)); if (!b.id) { localStorage.setItem(RECHNER_HIER, t); for (const i of form.querySelectorAll('[type=number]')) i.defaultValue = i.value; return melde('Auf diesem Gerät gespeichert'); } sichern(b.id, s => n.setze(s, 'rechner', t), 'rechner', { fertig: 'Zahlen gespeichert' }); } },
     el('div', { className: 'eingaben' },
       el('fieldset', { className: 'feldkarte' }, el('legend', {}, 'Ihr Betrieb'),
         regler('mehr', 'Neue Kunden im Monat', '', 10, 1), regler('auftrag', 'Ein Kunde bringt im Schnitt', '€', 20000, 50), regler('anteil', 'Davon bleibt Ihnen nach allen Kosten', '%', 100, 1)),
@@ -712,6 +712,27 @@ document.addEventListener('visibilitychange', () => {
     laden().then(() => { ladeAnfragen(); return abgleich(); }).catch(stoerung);
 });
 addEventListener('beforeunload', e => { if (offeneSpeicherungen) e.preventDefault(); });
+
+// Oben runterziehen lädt das CRM neu. Browser können das von selbst, nur die App auf dem iPhone-Home-Bildschirm nicht
+let zug = null;
+const zieheBis = anteil => { $('neuladen').style.setProperty('--zug', Math.min(1, Math.max(0, anteil))); };
+const halbGetippt = () => [...document.querySelectorAll('main:not([hidden]) form input:not([type=range])')].some(i => i.value !== i.defaultValue);
+addEventListener('touchstart', e => {
+  zug = navigator.standalone && e.touches.length === 1 && scrollY <= 0 && !offeneSpeicherungen && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, anteil: 0 } : null;
+  if (!zug) zieheBis(0);
+}, { passive: true });
+addEventListener('touchmove', e => {
+  if (!zug) return;
+  const x = Math.abs(e.touches[0].clientX - zug.x), y = e.touches[0].clientY - zug.y;
+  if (scrollY > 0 || !zug.anteil && x > Math.abs(y)) { zug = null; return zieheBis(0); } // gescrollt oder quer gewischt
+  zieheBis(zug.anteil = y / 120);
+}, { passive: true });
+addEventListener('touchend', () => {
+  const los = zug?.anteil >= 1; zug = null;
+  if (!los || halbGetippt() && !confirm('Du hast etwas eingetippt und noch nicht gespeichert. Trotzdem neu laden?')) return zieheBis(0);
+  $('neuladen').classList.add('dreht'); location.reload();
+});
+addEventListener('touchcancel', () => { zug = null; zieheBis(0); });
 
 // Passwort setzen: mit Code aus der Adresse oder mit eingefügtem Link aus der Mail
 let code = '';
