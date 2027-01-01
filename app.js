@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=15';
-import { Speicher, dateiname } from './speicher.js?v=15';
-import * as konto from './konto.js?v=15';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=15';
+import * as n from './notiz.js?v=16';
+import { Speicher, dateiname } from './speicher.js?v=16';
+import * as konto from './konto.js?v=16';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=16';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', email: 'E-Mail', webseite: 'Webseite', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -340,41 +340,41 @@ function rechner(b) {
     el('input', { type: 'range', min: 0, max, step, 'aria-label': titel, 'data-zu': name, oninput: e => { form[name].value = e.target.value; } }));
   const neu = e => {
     const x = lies(form), r = n.rechne(x);
-    // Dieser Regler reicht immer deutlich über den Punkt hinaus, ab dem es sich rechnet, auch bei kleinen Aufträgen
+    // Dieser Regler reicht immer deutlich über den Punkt hinaus, ab dem es sich rechnet, auch wenn ein Kunde wenig bringt
     form.querySelector('[data-zu=mehr]').max = Math.max(10, Math.ceil(r.noetig / 12 * 3));
     for (const i of form.querySelectorAll('[data-zu]')) if (i !== e?.target) i.value = x[i.dataset.zu];
     ausgabe.replaceChildren(...ergebnis(x, r));
-    stand.hidden = !r.gewinn || !r.kosten; stand.classList.toggle('minus', r.jahr1 < 0);
-    stand.replaceChildren(r.jahr1 < 0 ? 'Im ersten Jahr fehlen' : 'Übrig im ersten Jahr', el('b', {}, euro(Math.abs(Math.round(r.jahr1)))));
+    stand.hidden = !r.gewinn; stand.replaceChildren(...uebrig(r));
   };
   const form = el('form', { className: 'rechnung', oninput: neu, onsubmit: e => { e.preventDefault(); const t = n.rechnerText(lies(form)); if (!b.id) { localStorage.setItem(RECHNER_HIER, t); return melde('Auf diesem Gerät gespeichert'); } sichern(b.id, s => n.setze(s, 'rechner', t), 'rechner', { fertig: 'Zahlen gespeichert' }); } },
     el('div', { className: 'eingaben' },
       el('fieldset', { className: 'feldkarte' }, el('legend', {}, 'Ihr Betrieb'),
-        regler('auftrag', 'Ein Auftrag bringt im Schnitt', '€', 20000, 50), regler('anteil', 'Davon bleibt Ihnen nach allen Kosten', '%', 100, 1)),
+        regler('mehr', 'Neue Kunden im Monat', '', 10, 1), regler('auftrag', 'Ein Kunde bringt im Schnitt', '€', 20000, 50), regler('anteil', 'Davon bleibt Ihnen nach allen Kosten', '%', 100, 1)),
       el('fieldset', { className: 'feldkarte' }, el('legend', {}, 'Ihre Investition'),
         regler('einmalig', 'Einmalig', '€', 15000, 50), regler('monatlich', 'Betreuung im Monat', '€', 1500, 10), regler('werbung', 'Werbebudget im Monat', '€', 2000, 50))),
-    el('div', { className: 'feldkarte' }, regler('mehr', 'Zusätzliche Aufträge im Monat', '', 10, .5), ausgabe),
+    el('div', { className: 'feldkarte' }, ausgabe),
     el('button', { className: 'knopf leise' }, 'Zahlen speichern'), stand);
   tausche($('rechner'), b.id || 'menue',
     el('a', { href: b.id ? zuBetrieb(b.id) : '#/', className: 'zurueck' }, zeichen('chevron-left'), 'Zurück'),
     el('header', {}, el('h1', { tabIndex: -1 }, 'Rechnet sich das für Ihren Betrieb?'), el('p', {}, b.name || 'Mit Ihren eigenen Zahlen')),
     form,
-    el('p', { className: 'nichts' }, 'Ein Rechenbeispiel mit Ihren eigenen Angaben, keine Zusage. Wie viele Aufträge dazukommen, zeigt erst die Messung. Alle Beträge ohne Mehrwertsteuer.'));
+    el('p', { className: 'nichts' }, 'Ein Rechenbeispiel mit Ihren eigenen Angaben, keine Zusage. Gezählt werden nur Kunden, die neu dazukommen. Wie viele das sind, zeigt erst die Messung. Alle Beträge ohne Mehrwertsteuer.'));
   neu(); // erst jetzt, tausche() hat angefangene Eingaben zurückgeholt
 }
+const ganz = v => euro(Math.round(v) || 0), minus = v => v < 0 ? 'minus' : 'plus';
+const uebrig = r => [['Übrig im Monat', r.monat], ['Übrig im ersten Jahr', r.jahr1]].map(([t, v]) => el('div', { className: minus(v) }, el('span', {}, t), el('b', {}, ganz(v))));
 function ergebnis(x, r) {
-  if (!r.gewinn || !r.kosten) return [el('p', { className: 'nichts' }, 'Schieben Sie die Regler auf Ihre Werte, dann sehen Sie hier das Ergebnis.')];
-  const ganz = v => euro(Math.round(v)), monate = m => mehrzahl(m, 'Monat', 'Monaten');
-  const posten = (t, wert, klasse = '') => el('div', { className: klasse }, el('dt', {}, t), el('dd', {}, wert));
+  if (!r.gewinn) return [el('p', { className: 'nichts' }, 'Schieben Sie die Regler auf Ihre Werte, dann sehen Sie hier das Ergebnis.')];
+  const monate = m => mehrzahl(m, 'Monat', 'Monaten');
+  const zeile = (t, monat, jahr, klasse = '') => el('tr', { className: klasse }, el('th', { scope: 'row' }, t), el('td', {}, monat), el('td', {}, jahr));
   const max = rund(Math.max(r.monate[11].verdient, r.monate[11].gezahlt)), y = v => 300 - v / max * 300;
   const linie = k => svg('path', { d: r.monate.map((m, i) => `${i ? 'L' : 'M'}${i * 100 + 50} ${y(m[k])}`).join(''), class: 'linie ' + k, 'vector-effect': 'non-scaling-stroke' });
   return [
-    el('p', { className: 'kern' }, el('strong', {}, mehrzahl(r.noetig, 'zusätzlicher Auftrag', 'zusätzliche Aufträge')), ` im ersten Jahr, dann ist alles bezahlt. Jeder weitere bringt Ihnen rund ${ganz(r.gewinn)}.`),
-    el('dl', {},
-      posten('Zusätzlicher Umsatz im ersten Jahr', ganz(r.umsatz)), posten('Davon bleibt Ihnen', ganz(r.plus)), posten('Ihre Investition im ersten Jahr', ganz(r.kosten)),
-      posten(r.jahr1 < 0 ? 'Im ersten Jahr fehlen noch' : 'Übrig im ersten Jahr', ganz(Math.abs(r.jahr1)), 'strich ' + (r.jahr1 < 0 ? 'minus' : 'plus')),
-      posten(r.jahr2 < 0 ? 'Ab dem zweiten Jahr fehlen' : 'Übrig ab dem zweiten Jahr', `${ganz(Math.abs(r.jahr2))} im Jahr`, r.jahr2 < 0 ? 'minus' : 'plus')),
-    el('p', {}, r.bezahltNach ? `Bei ${x.mehr.toLocaleString('de-DE')} ${x.mehr === 1 ? 'zusätzlichen Auftrag' : 'zusätzlichen Aufträgen'} im Monat ist nach ${monate(r.bezahltNach)} alles bezahlt.` : 'Mit so wenigen zusätzlichen Aufträgen trägt es sich noch nicht.'),
+    el('div', { className: 'gross-zahlen' }, ...uebrig(r)),
+    el('table', {}, el('thead', {}, el('tr', {}, el('td', {}), el('th', { scope: 'col' }, 'Im Monat'), el('th', { scope: 'col' }, 'Im ersten Jahr'))),
+      el('tbody', {}, zeile('Neuer Umsatz', ganz(r.umsatz), ganz(12 * r.umsatz)), zeile('Davon bleibt Ihnen', ganz(r.plus), ganz(12 * r.plus)),
+        zeile('Betreuung und Werbung', ganz(-r.laufend), ganz(-12 * r.laufend)), zeile('Einmalig', '', ganz(-x.einmalig)), zeile('Übrig', ganz(r.monat), ganz(r.jahr1), 'strich'))),
+    el('p', {}, `Ab dem zweiten Jahr ${r.jahr2 < 0 ? 'fehlen' : 'bleiben'} ${ganz(Math.abs(r.jahr2))} im Jahr${r.jahr2 < 0 ? '' : ' übrig'}.${r.kosten ? ` Mit ${r.noetig} neuen Kunden ist das erste Jahr bezahlt.` : ''}`),
     el('div', { className: 'legende' }, el('span', {}, el('i', { className: 'verdient' }), 'Was Ihnen zusätzlich bleibt'), el('span', {}, el('i', { className: 'gezahlt' }), 'Was Sie gezahlt haben')),
     el('div', { className: 'diagramm' }, el('div', { className: 'skala', 'aria-hidden': 'true' }, ...[4, 3, 2, 1, 0].map(i => el('span', {}, euro(max / 4 * i)))),
       el('div', { className: 'plot' }, svg('svg', { viewBox: '0 0 1200 300', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, linie('gezahlt'), linie('verdient')),

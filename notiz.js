@@ -197,9 +197,8 @@ export function rechnerWerte(b, vorbild) {
 export function rechne({ einmalig, monatlich, werbung, auftrag, anteil, mehr }) {
   const gewinn = Math.round(auftrag * anteil) / 100, laufend = monatlich + werbung, kosten = einmalig + 12 * laufend, imMonat = mehr * gewinn;
   return {
-    gewinn, kosten, umsatz: 12 * mehr * auftrag, plus: 12 * imMonat, jahr1: 12 * imMonat - kosten, jahr2: 12 * (imMonat - laufend),
-    noetig: gewinn ? Math.ceil(kosten / gewinn) : 0, // zusätzliche Aufträge, bis das erste Jahr bezahlt ist
-    bezahltNach: imMonat > laufend ? Math.max(1, Math.ceil(einmalig / (imMonat - laufend))) : 0, // Monate, 0 heißt nie
+    gewinn, laufend, kosten, umsatz: mehr * auftrag, plus: imMonat, monat: imMonat - laufend, jahr1: 12 * imMonat - kosten, jahr2: 12 * (imMonat - laufend),
+    noetig: gewinn ? Math.ceil(kosten / gewinn) : 0, // neue Kunden, bis das erste Jahr bezahlt ist
     monate: Array.from({ length: 12 }, (_, i) => ({ verdient: (i + 1) * imMonat, gezahlt: einmalig + (i + 1) * laufend })),
   };
 }
