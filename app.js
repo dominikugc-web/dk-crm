@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=31';
-import { Speicher, dateiname } from './speicher.js?v=31';
-import * as konto from './konto.js?v=31';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=31';
+import * as n from './notiz.js?v=32';
+import { Speicher, dateiname } from './speicher.js?v=32';
+import * as konto from './konto.js?v=32';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=32';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -375,6 +375,8 @@ function ueberblick(b) {
   const fertig = art => karten.filter(k => an(k) && k.art === art).map(k => k.name).join(', ') || 'noch nichts';
   const schalte = (k, ja) => sichern(b.id, t => n.baueEin(t, k.name, ja ? 'hat' : '', heute()), 'Überblick', { fertig: ja ? 'Eingebaut, steht im Verlauf' : 'Nicht mehr eingebaut', zurueck: () => sichern(b.id, t => n.nimmZurueck(t, b, k.name), 'Überblick') });
   const stand = k => an(k) ? `${k.art === 'verbessert' ? 'Verbessert' : 'Automatisiert'} seit ${datum(k.datum)}` : k.stand === 'arbeit' ? 'In Arbeit' : k.stand === 'angeboten' ? 'Angeboten, noch nicht eingebaut' : 'Noch nicht eingebaut';
+  const entwurf = n.entwurfVon(b), hatEntwurf = k => entwurf && k.name === 'Neue Webseite' && !an(k);
+  const kurz = k => [k.stand === 'arbeit' && 'In Arbeit', hatEntwurf(k) && 'Entwurf online'].filter(Boolean).join(', '), inArbeit = karten.filter(k => k.stand === 'arbeit').length;
   const zeige = k => { const d = $(kennung(k)); d.open = true; d.querySelector('summary').focus(); };
   if (fb.zugang && !fb.leistungen && !fb.preise) ladePreise();
   const preisVon = fb.leistungen && n.preise(fb.leistungen), zeile = (was, betrag) => el('p', { className: 'k-preis' }, was + ' ', el('strong', {}, betrag));
@@ -387,11 +389,12 @@ function ueberblick(b) {
   };
   // Zu sehen ist nur die Überschrift, der Rest klappt auf. Immer nur eine Karte ist offen
   const karte = k => el('li', {}, el('details', { id: kennung(k), name: 'karte', 'data-k': 'd' + k.name, className: an(k) ? 'an' : k.stand === 'arbeit' ? 'arbeitet' : 'aus', ontoggle: e => e.target.open && e.target.querySelector('.k-inhalt').scrollIntoView({ block: 'nearest' }) },
-    el('summary', { 'aria-label': `${k.name}, ${stand(k)}` }, zeichen(k.icon), el('strong', {}, k.name), zeichen('chevron-right')),
+    el('summary', { 'aria-label': [k.name, stand(k), hatEntwurf(k) && 'Entwurf online'].filter(Boolean).join(', ') }, zeichen(k.icon), el('strong', {}, k.name, kurz(k) ? el('small', {}, kurz(k)) : null), zeichen('chevron-right')),
     el('div', { className: 'k-inhalt' },
       k.text ? el('p', {}, k.text) : null,
       preis(k),
       el('p', { className: 'k-stand' }, stand(k)),
+      hatEntwurf(k) ? el('a', { className: 'knopf mit-bild k-entwurf', href: entwurf, target: '_blank', rel: 'noopener noreferrer' }, zeichen('globe'), 'Entwurf ansehen') : null,
       el('ul', { className: 'k-wege', 'aria-label': 'Verknüpft mit' }, ...verbunden(k).map(([wie, x]) => el('li', {}, el('button', { type: 'button', className: an(k) && an(x) ? 'an' : '', onclick: () => zeige(x) }, el('small', {}, wie), ' ', x.name)))),
       el('label', {}, el('input', { type: 'checkbox', checked: an(k), 'data-k': 'e' + k.name, 'aria-label': `${k.name} eingebaut`, onchange: e => schalte(k, e.target.checked) }), 'Eingebaut'))));
   const spalten = n.SPALTEN.map(s => ({ ...s, karten: karten.filter(k => k.spalte === s.name).sort((x, y) => an(y) - an(x)) })).filter(s => s.karten.length), breite = spalten.length * 100;
@@ -399,7 +402,7 @@ function ueberblick(b) {
     el('a', { href: zuBetrieb(b.id), className: 'zurueck' }, zeichen('chevron-left'), 'Zurück zum Betrieb'),
     el('header', { className: 'wurzel' }, el('h1', { tabIndex: -1 }, b.name),
       el('p', {}, el('b', {}, 'Verbessert: '), fertig('verbessert')), el('p', {}, el('b', {}, 'Automatisiert: '), fertig('automatisiert')),
-      el('small', {}, `${karten.filter(an).length} von ${karten.length} eingebaut`)),
+      el('small', {}, `${karten.filter(an).length} von ${karten.length} eingebaut${inArbeit ? `, ${inArbeit} in Arbeit` : ''}`)),
     svg('svg', { class: 'aeste', viewBox: `0 0 ${breite} 60`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...spalten.map((s, i) => svg('path', { class: s.karten.some(an) ? 'an' : '', d: `M${breite / 2} 0C${breite / 2} 45 ${i * 100 + 50} 15 ${i * 100 + 50} 60` }))),
     el('div', { className: 'bereiche' }, ...spalten.map(s => el('section', { className: s.karten.some(an) ? 'an' : '' },
       el('h2', {}, zeichen(s.icon), el('span', {}, s.name, el('small', {}, `${s.karten.filter(an).length} von ${s.karten.length}`))), el('ul', { className: 'karten' }, ...s.karten.map(karte))))),
