@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=29';
-import { Speicher, dateiname } from './speicher.js?v=29';
-import * as konto from './konto.js?v=29';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=29';
+import * as n from './notiz.js?v=30';
+import { Speicher, dateiname } from './speicher.js?v=30';
+import * as konto from './konto.js?v=30';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=30';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -380,7 +380,8 @@ function ueberblick(b) {
   const preisVon = fb.leistungen && n.preise(fb.leistungen), zeile = (was, betrag) => el('p', { className: 'k-preis' }, was + ' ', el('strong', {}, betrag));
   const preis = k => {
     if (!preisVon) return el('p', { className: 'k-preis' }, !fb.bereit ? 'Preis lädt …' : fb.zugang ? fb.preise : fb.fehler || 'Für den Preis zuerst im Betrieb FastBill verbinden.');
-    const { einmalig, retainer, danach } = preisVon(k.name), mit = n.zusammenMit(b, k.name), dazu = mit && preisVon(mit).einmalig, dabei = retainer && (!danach || karten.some(x => x.name === danach));
+    const { einmalig, retainer, danach, stufen = [] } = preisVon(k.name), mit = n.zusammenMit(b, k.name), dazu = mit && preisVon(mit).einmalig, dabei = retainer && (!danach || karten.some(x => x.name === danach));
+    if (stufen.length) return stufen.map(([stufe, betrag]) => zeile(stufe + ':', euro(betrag) + ' im Monat'));
     if (!einmalig && !dabei) return el('p', { className: 'k-preis' }, 'Noch kein eigener Preis in FastBill');
     return [einmalig ? zeile('Einmalig:', euro(einmalig)) : null, einmalig && dazu ? zeile(`Zusammen mit ${mit}:`, euro(einmalig + dazu)) : null, dabei ? zeile(danach ? `Retainer danach, ${danach}:` : 'Retainer:', euro(retainer) + ' im Monat') : null];
   };

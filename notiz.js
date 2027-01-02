@@ -5,7 +5,7 @@ const DATUM = ['betreuung_ab', 'betreuung_bis'], ZAHL = ['angebotswert', 'betreu
 export const FELDER = ['status', 'branche', 'ort', 'adresse', 'ansprechperson', 'telefon', 'mobil', 'whatsapp', 'email', 'webseite', 'instagram', 'facebook', 'weitere_kontakte',
   'potenzial', 'quelle', ...ZAHL, ...DATUM, 'fastbill_kunde', 'fastbill_gebucht', 'rechner'];
 // Was Dominik anbieten kann, in der Reihenfolge zum Nachverkaufen. Der Name steht in FastBill vor dem Doppelpunkt, daran erkennt das CRM die Leistung wieder.
-// „geht“: wohin es im Überblick führt. „wie“: Punkte aus den Listen, die dasselbe meinen. „mit“: wird immer zusammen angeboten. „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. Keine Preise eintragen, dieses Repo ist öffentlich
+// „geht“: wohin es im Überblick führt. „wie“: Punkte aus den Listen, die dasselbe meinen. „mit“: wird immer zusammen angeboten. „nach“: erst sinnvoll, wenn der Betrieb das andere schon hat. „stufen“: gibt es in mehreren Größen, in FastBill steht die Stufe hinter dem Namen. Keine Preise eintragen, dieses Repo ist öffentlich
 export const LEISTUNGEN = [
   { name: 'Neue Webseite', icon: 'globe', mit: 'Google-Profil', nutzen: 'Kunden verstehen das Angebot und fragen direkt an', wie: /^(neue|einfache|überarbeitete)[, ].*webseite/i, geht: { 'Automatische Anfragen': 'schickt Anfragen an', 'Online-Terminbuchung': 'bietet Termine über' } },
   { name: 'Google-Profil', icon: 'map-pin', nutzen: 'Neue Kunden aus der Umgebung finden ihn leichter', geht: { 'Neue Webseite': 'führt auf' } },
@@ -13,13 +13,16 @@ export const LEISTUNGEN = [
   { name: 'Werbevideos', icon: 'clapperboard', nutzen: 'Kunden sehen, was der Betrieb kann', geht: { 'Planbare Anfragen': 'laufen in' } },
   { name: 'Planbare Anfragen', icon: 'megaphone', nutzen: 'Start mit eigener Werbung in der Region', geht: { 'Neue Webseite': 'bringt Besucher auf' } },
   { name: 'Betreuung mit Anzeigen', icon: 'trending-up', nutzen: 'Die Werbung wird jeden Monat verbessert', nach: 'Planbare Anfragen', geht: { 'Planbare Anfragen': 'verbessert' } },
+  { name: 'Betreuung Social Media', icon: 'thumbs-up', nutzen: 'Jeden Monat neue Videos auf Instagram und Facebook', nach: 'Planbare Anfragen', stufen: ['Start', 'Mix', 'Premium'], geht: { 'Planbare Anfragen': 'liefert Videos für' } },
   { name: 'Online-Terminbuchung', icon: 'calendar-check', nutzen: 'Kunden buchen rund um die Uhr', wie: /^(online-)?terminbuchung/i },
   { name: 'Automatische Anfragen', icon: 'message-circle', nutzen: 'Jede Anfrage wird sofort beantwortet', geht: { 'Online-Terminbuchung': 'schickt Link zu' } },
+  { name: 'Imagefilm', icon: 'film', nutzen: 'Zeigt den Betrieb in ein bis zwei Minuten', geht: { 'Neue Webseite': 'läuft auf' } },
 ];
 const ENTHAELT = {
   'Komplettpaket': ['Neue Webseite', 'Online-Terminbuchung', 'Automatische Anfragen', 'Google-Profil'],
   'Neukunden-Paket': ['Neue Webseite', 'Werbevideos', 'Planbare Anfragen', 'Google-Profil'],
   'Betreuung mit Anzeigen': ['Betreuung', 'Betreuung mit Anzeigen'],
+  ...Object.fromEntries(LEISTUNGEN.flatMap(l => (l.stufen || []).map(s => [`${l.name} ${s}`, [l.name]]))),
 };
 export const ANGEBOTEN = { '': 'Noch offen', arbeit: 'In Arbeit', angeboten: 'Angeboten', hat: 'Hat er schon', nein: 'Passt nicht' };
 const ZIELE = ['Anfragen kommen automatisch rein', 'Planbar neue Kunden jeden Monat', 'Terminkalender immer voll'];
@@ -160,6 +163,8 @@ export function wohin(b, name, konto = '') {
     'Werbevideos': [['Beispiele aus der Branche', 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DE&search_type=keyword_unordered&q=' + u((b.branche || 'Handwerk').split(/[,/(&]/)[0].trim())]],
     'Planbare Anfragen': [werbung],
     'Betreuung mit Anzeigen': [werbung, ['Meta Business Suite', 'https://business.facebook.com/latest/home']],
+    'Betreuung Social Media': [['Meta Business Suite', 'https://business.facebook.com/latest/home']],
+    'Imagefilm': [['Beispiele ansehen', 'https://www.youtube.com/results?search_query=' + u('Imagefilm ' + (b.branche || 'Handwerk').split(/[,/(&]/)[0].trim())]],
     'Online-Terminbuchung': [['Calendly', 'https://calendly.com/app/scheduling/meeting_types']],
     'Automatische Anfragen': [['Google Apps Script', 'https://script.google.com/home' + als]],
   }[name] || []).filter(Boolean);
@@ -169,7 +174,7 @@ export const naechsteLeistung = b => LEISTUNGEN.find(l => ['', 'arbeit'].include
 // Überblick je Betrieb: alle Leistungen und eigenen Punkte als Karten mit Stand und Verbindungen
 export const SPALTEN = [
   { name: 'Webseite', icon: 'globe', hat: ['Neue Webseite', 'Betreuung'] },
-  { name: 'Werbung und Google', icon: 'megaphone', hat: ['Google-Profil', 'Werbevideos', 'Planbare Anfragen', 'Betreuung mit Anzeigen'] },
+  { name: 'Werbung und Google', icon: 'megaphone', hat: ['Google-Profil', 'Werbevideos', 'Imagefilm', 'Planbare Anfragen', 'Betreuung mit Anzeigen', 'Betreuung Social Media'] },
   { name: 'Anfragen', icon: 'message-circle', hat: ['Automatische Anfragen'] },
   { name: 'Termine', icon: 'calendar-check', hat: ['Online-Terminbuchung'] },
 ];
@@ -195,7 +200,8 @@ export function preise(artikel) {
   const liste = Object.fromEntries(artikel.map(a => [glatt(a.TITLE).split(':')[0].trim(), Number(a.UNIT_PRICE)]).filter(([, p]) => p > 0));
   return name => {
     const retainer = /^betreuung/i.test(name) ? name : LEISTUNGEN.find(l => l.nach === name)?.name;
-    return { einmalig: retainer === name ? 0 : liste[name] || 0, retainer: liste[retainer] || 0, danach: retainer === name ? '' : retainer || '' };
+    const stufen = LEISTUNGEN.find(l => l.name === name)?.stufen?.map(s => [s, liste[`${name} ${s}`]]).filter(([, p]) => p);
+    return { ...(stufen && { stufen }), einmalig: retainer === name ? 0 : liste[name] || 0, retainer: liste[retainer] || 0, danach: retainer === name ? '' : retainer || '' };
   };
 }
 // Stand einer Karte setzen. Eingebautes steht danach mit Datum im Verlauf, beim Zurücknehmen verschwindet der Eintrag wieder

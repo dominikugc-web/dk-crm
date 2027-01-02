@@ -134,6 +134,13 @@ test('Preise: einmalig und Retainer getrennt, ohne Eintrag kein Preis', () => {
   assert.deepEqual(p('Foto-Upload'), { einmalig: 0, retainer: 0, danach: '' });
   assert.equal(p('Planbare Anfragen').einmalig, 0);
 });
+test('Social Media: eine Kachel, drei Stufen aus FastBill', () => {
+  const name = 'Betreuung Social Media', p = n.preise([{ TITLE: name + ' Start: Text', UNIT_PRICE: '5.00' }, { TITLE: name + ' Premium', UNIT_PRICE: 9 }, { TITLE: 'Betreuung', UNIT_PRICE: 2 }]);
+  assert.deepEqual(p(name).stufen, [['Start', 5], ['Premium', 9]]);
+  assert.equal(p('Betreuung').stufen, undefined);
+  const b = n.lies(n.merkeLeistungen(N, [name + ' Mix: Text\nmehr', 'Imagefilm: Text'], 'angeboten', '2027-01-05'));
+  assert.deepEqual(Object.values(b.leistungen).map(l => [l.name, l.stand]), [[name, 'angeboten'], ['Imagefilm', 'angeboten']]);
+});
 test('Webseite und Google-Profil werden zusammen angeboten, bis der Betrieb eins davon hat', () => {
   const b = (...l) => ({ leistungen: Object.fromEntries(l.map(([name, stand]) => [name, { stand }])) });
   assert.equal(n.zusammenMit(b(), 'Neue Webseite'), 'Google-Profil');
