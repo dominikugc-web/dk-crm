@@ -151,10 +151,12 @@ export function zusammenMit(b, name) {
   const x = LEISTUNGEN.find(l => l.name === name)?.mit || LEISTUNGEN.find(l => l.mit === name)?.name;
   return x && ![name, x].some(l => ['hat', 'nein'].includes(b.leistungen[l]?.stand)) ? x : '';
 }
+// Link zum neuesten Webseiten-Entwurf aus dem Verlauf, leer ohne Entwurf
+export const entwurfVon = b => (b.verlauf || []).map(z => /Entwurf .*?online gestellt: (https:\/\/\S+)/.exec(z)?.[1]).filter(Boolean).at(-1) || '';
 // Wohin Dominik für eine Leistung muss. Was zum Betrieb gehört, öffnet direkt dessen Seite, sonst das Werkzeug
 export function wohin(b, name, konto = '') {
   const u = encodeURIComponent, url = s => /^https?:\/\//i.test(s || '') ? s : '', als = '?authuser=' + u(konto);
-  const entwurf = url(b.verlauf.map(z => /Entwurf online gestellt: (\S+)/.exec(z)?.[1]).filter(Boolean).at(-1)), web = url(b.webseite), suche = u([b.name, b.adresse || b.ort].filter(Boolean).join(', '));
+  const entwurf = entwurfVon(b), web = url(b.webseite), suche = u([b.name, b.adresse || b.ort].filter(Boolean).join(', '));
   const werbung = ['Werbeanzeigenmanager', 'https://adsmanager.facebook.com/adsmanager/manage/campaigns'];
   return ({
     'Neue Webseite': [entwurf && ['Entwurf ansehen', entwurf], web && ['Jetzige Webseite', web], !entwurf && !web && ['Bei Google suchen', 'https://www.google.com/search?q=' + suche]],

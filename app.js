@@ -1,7 +1,7 @@
-import * as n from './notiz.js?v=30';
-import { Speicher, dateiname } from './speicher.js?v=30';
-import * as konto from './konto.js?v=30';
-import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=30';
+import * as n from './notiz.js?v=31';
+import { Speicher, dateiname } from './speicher.js?v=31';
+import * as konto from './konto.js?v=31';
+import { FastBill, ANGEBOT, RECHNUNG, einmalig, anschrift } from './fastbill.js?v=31';
 
 const DATEN = { ansprechperson: 'Ansprechperson', telefon: 'Telefon', mobil: 'Handy', whatsapp: 'WhatsApp-Nummer', email: 'E-Mail', webseite: 'Webseite', instagram: 'Instagram (Link)', facebook: 'Facebook (Link)', weitere_kontakte: 'Weitere (Fax, LinkedIn …)', branche: 'Branche', ort: 'Ort', adresse: 'Adresse', quelle: 'Quelle' };
 const $ = id => document.getElementById(id);
@@ -274,7 +274,7 @@ function liste(offen) {
     return el('li', {}, el('a', { href: zuBetrieb(b.id), 'data-k': b.id, 'aria-current': String(b === offen) },
       el('strong', {}, b.name), punkteVon(p),
       el('small', {}, [b.branche, b.ort].filter(Boolean).join(', ')),
-      el('small', {}, n.STATUS[b.status])));
+      el('small', {}, n.STATUS[b.status]), n.entwurfVon(b) && el('small', { className: 'seite-da' }, 'Neue Webseite online')));
   }) : [el('li', { className: 'nichts' }, q ? 'Kein Betrieb passt zur Suche.' : filter ? `Noch kein Betrieb in der Stufe „${n.STATUS[filter]}“.` : 'Noch kein Betrieb. Lege oben den ersten an.')]);
 }
 
@@ -530,7 +530,7 @@ async function schreibeAngebot(b) {
 function karte(b) {
   const id = weg().id;
   if (!b) return tausche($('karte'), '', el('p', { className: 'nichts' }, id && betriebe.length ? 'Diesen Betrieb gibt es nicht mehr.' : 'Wähle links einen Betrieb aus.'));
-  const link = s => /^https?:\/\//i.test(s || '') ? s : '', web = link(b.webseite), extern = { target: '_blank', rel: 'noopener noreferrer' }, iphone = /iPhone/.test(navigator.userAgent);
+  const link = s => /^https?:\/\//i.test(s || '') ? s : '', web = link(b.webseite), entwurf = n.entwurfVon(b), extern = { target: '_blank', rel: 'noopener noreferrer' }, iphone = /iPhone/.test(navigator.userAgent);
   const kontakt = (icon, text, href, mehr = {}) => el('a', { href, ...mehr }, zeichen(icon), el('span', {}, text));
   const setzen = (name, wert) => sichern(b.id, t => n.setze(t, name, wert), name);
   // Beim Tippen eines Jahres entstehen kurz Daten wie 0002, die nicht speichern
@@ -558,13 +558,14 @@ function karte(b) {
     el('header', {}, el('h2', { tabIndex: -1 }, b.name), el('p', {}, [b.branche, b.ort, b.ansprechperson].filter(Boolean).join(', '))),
     b.fehler ? el('p', { className: 'spaet' }, b.fehler) : el('a', { className: 'knopf mit-bild zum-ueberblick', href: zuUeberblick(b.id) }, zeichen('network'), 'Übersicht öffnen'),
     el('div', { className: 'kontakt' },
+      entwurf && kontakt('globe', 'Neue Webseite ansehen', entwurf, { ...extern, className: 'neu' }),
       b.telefon && kontakt('phone', b.telefon, 'tel:' + b.telefon.replace(/[^\d+]/g, '')),
       b.mobil && kontakt('smartphone', b.mobil, 'tel:' + b.mobil.replace(/[^\d+]/g, '')),
       b.whatsapp && kontakt('message-circle', 'WhatsApp', 'https://wa.me/' + n.international(b.whatsapp), extern),
       b.email && kontakt('mail', b.email, (iphone ? 'googlegmail:///co?to=' : 'mailto:') + b.email),
       // Die Gmail-App kennt keine Adresse für einzelne Entwürfe, am iPhone öffnet der Knopf deshalb nur die App.
       b.email && iphone ? kontakt('file-text', 'Mail-Entwurf in Gmail', 'googlegmail://') : b.email && kontakt('file-text', 'Mail-Entwurf in Gmail', `https://mail.google.com/mail/?authuser=${encodeURIComponent(konto.email())}#search/${encodeURIComponent('in:draft to:' + b.email)}`, extern),
-      web && kontakt('globe', web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
+      web && kontakt('globe', (entwurf ? 'Bisher: ' : '') + web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), web, extern),
       link(b.instagram) && kontakt('instagram', 'Instagram', b.instagram, extern),
       link(b.facebook) && kontakt('facebook', 'Facebook', b.facebook, extern),
       b.adresse && [
